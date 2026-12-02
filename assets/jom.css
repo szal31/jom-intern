@@ -153,7 +153,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .jom-sheet-entry { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.375rem !important; }
 .jom-sheet-entry span { color: #48484A; white-space: nowrap; }
 .jom-sheet-bullet { padding-left: 0.75rem; text-indent: -0.625rem; }
-.jom-sheet-bullet::before { content: "- "; }
+.jom-sheet-bullet::before { content: "\2022\00a0 "; }
 .jom-sheet-gap { height: 0.375rem; }
 .jom-sheet-letter { font-size: 0.8125rem; }
 .jom-sheet mark { background: #FFE58A; color: inherit; border-radius: 3px; padding: 0 0.125em; }
