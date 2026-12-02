@@ -36,6 +36,34 @@ def test_accented_company_survives_pdf():
     assert "Nestlé" in docx_text(letter_docx(PROFILE, job, GOOD))
 
 
+def test_unicode_name_survives_pdf():
+    profile = {**PROFILE, "contact": {**PROFILE["contact"], "name": "Łukasz Nowak"}}
+    assert "ŁUKASZ NOWAK" in PdfReader(io.BytesIO(resume_pdf(profile, GOOD)[0])).pages[0].extract_text()
+    assert "Łukasz Nowak" in PdfReader(io.BytesIO(letter_pdf(profile, JOB, GOOD))).pages[0].extract_text()
+
+
+def test_resume_uses_carlito_and_letter_uses_tinos():
+    assert b"Carlito" in resume_pdf(PROFILE, GOOD)[0]
+    assert b"Tinos" in letter_pdf(PROFILE, JOB, GOOD)
+
+
+def test_bold_lead_markup_hidden():
+    pack = copy.deepcopy(GOOD)
+    pack["resume"]["projects"] = [{"title": "P", "dates": "2026", "bullets": ["**Led:** a team of four."]}]
+    pdf_text = PdfReader(io.BytesIO(resume_pdf(PROFILE, pack)[0])).pages[0].extract_text()
+    assert "Led:" in pdf_text and "**" not in pdf_text
+    assert "**" not in docx_text(resume_docx(PROFILE, pack))
+
+
+def test_skill_label_bold_in_docx():
+    pack = copy.deepcopy(GOOD)
+    pack["resume"]["skills"] = ["Programming: Python, SQL", "No label here"]
+    paragraphs = docx.Document(io.BytesIO(resume_docx(PROFILE, pack))).paragraphs
+    runs = next(p for p in paragraphs if p.text.startswith("Programming:")).runs
+    assert runs[0].text == "Programming:" and runs[0].bold
+    assert any(p.text == "No label here" for p in paragraphs)
+
+
 def test_oversized_resume_reports_more_pages():
     pack = copy.deepcopy(GOOD)
     pack["resume"]["projects"] = [{"title": f"P{i}", "dates": "2026", "bullets": ["Built a long thing " * 20] * 3} for i in range(12)]
