@@ -23,7 +23,15 @@ def friendly_error(error: Exception) -> str:
     if "For security purposes" in text:  # same email again within 60 seconds: the first request already made the account and sent the email
         return "We've already sent your confirmation email. Check your inbox and spam folder, click the link, then log in here."
     if "rate limit exceeded" in text.lower():
-        return "Too many sign-ups in the last hour. Please try again in an hour."
+        return "Too many emails sent in the last hour. Please try again in an hour."
+    if "Email not confirmed" in text:
+        return "Your email isn't confirmed yet. Click the link in the email we sent you, or send it again below."
+    if "expired or is invalid" in text:
+        return "That code is wrong or has expired. Send yourself a new one."
+    if "should be different" in text:
+        return "Choose a password that's different from your old one."
+    if "Password should be" in text:
+        return "Your password needs at least 8 characters."
     return "Something went wrong. Please try again in a minute."
 
 
@@ -46,6 +54,22 @@ def sign_up(db, email: str, password: str):
 
 def sign_in(db, email: str, password: str):
     return db.auth.sign_in_with_password({"email": email, "password": password}).user
+
+
+def send_reset_code(db, email: str):
+    """Email a one-time code; the Reset password email template must show {{ .Token }} (see README)."""
+    db.auth.reset_password_for_email(email)
+
+
+def reset_password(db, email: str, code: str, password: str):
+    """Check the emailed code, which signs the student in, then set the new password; returns the user."""
+    user = db.auth.verify_otp({"email": email, "token": code, "type": "recovery"}).user
+    db.auth.update_user({"password": password})
+    return user
+
+
+def resend_confirmation(db, email: str):
+    db.auth.resend({"type": "signup", "email": email})
 
 
 def restore(db, refresh_token: str):

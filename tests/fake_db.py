@@ -8,7 +8,7 @@ def install_fake_db(monkeypatch):
     for name, value in {"GEMINI_API_KEY": "x", "SUPABASE_URL": "x", "SUPABASE_ANON_KEY": "x", "SUPABASE_SERVICE_KEY": "x",
                         "ADMIN_EMAIL": "admin@example.com", "USE_FAKE_LLM": "1"}.items():
         monkeypatch.setenv(name, value)
-    store = {"profiles": {}, "packs": [], "files": {}, "usage": 0}
+    store = {"profiles": {}, "packs": [], "files": {}, "usage": 0, "emails": []}
     user = SimpleNamespace(id="u1", email="student@example.com")
 
     def save_pack(_db, user_id, meta, files):
@@ -37,6 +37,10 @@ def install_fake_db(monkeypatch):
         "update_pack": lambda _db, pid, **fields: next(p for p in store["packs"] if p["id"] == pid).update(fields),
         "log_event": lambda _db, kind, detail: None,
         "load_job_list": lambda _db: [],
+        "send_reset_code": lambda _db, email: store["emails"].append(("reset", email)),
+        "reset_password": lambda _db, email, code, password: user if code == "123456" else (_ for _ in ()).throw(
+            Exception("Token has expired or is invalid")),
+        "resend_confirmation": lambda _db, email: store["emails"].append(("confirm", email)),
     }
     for name, fake in fakes.items():
         monkeypatch.setattr(db, name, fake)

@@ -150,17 +150,28 @@ def login_page():
         remember.clear()
     st.container(key="login").html('''<div class="jom-hero"><h1>Jom Intern!</h1>
       <p>Turn your resume into a tailored resume and cover letter for each internship.</p></div>''')
-    log_in, sign_up = st.container(key="loginforms").tabs(["Log in", "Sign up"])
-    with log_in, st.form("login"):
-        email, password = st.text_input("Email"), st.text_input("Password", type="password")
-        keep = st.checkbox("Keep me logged in on this device for 7 days", help="Leave this off on shared or lab computers.")
-        if st.form_submit_button("Log in", type="primary"):
+    log_in, sign_up, reset = st.container(key="loginforms").tabs(["Log in", "Sign up", "Forgot password"])
+    with log_in:
+        with st.form("login"):
+            email, password = st.text_input("Email"), st.text_input("Password", type="password")
+            keep = st.checkbox("Keep me logged in on this device for 7 days", help="Leave this off on shared or lab computers.")
+            if st.form_submit_button("Log in", type="primary"):
+                try:
+                    state.user = db.sign_in(state.db, email, password)
+                    state.remember_until = time.time() + remember.WEEK if keep else None
+                    st.rerun()
+                except Exception as error:
+                    st.error(db.friendly_error(error))
+                    if "Email not confirmed" in str(error):
+                        state.unconfirmed = email
+        if state.get("unconfirmed") and st.button("Send the confirmation email again"):
             try:
-                state.user = db.sign_in(state.db, email, password)
-                state.remember_until = time.time() + remember.WEEK if keep else None
-                st.rerun()
+                db.resend_confirmation(state.db, state.unconfirmed)
+                st.success(f"Sent to {state.pop('unconfirmed')}. Check your inbox and spam folder.")
             except Exception as error:
                 st.error(db.friendly_error(error))
+    with reset:
+        reset_password_form()
     with sign_up:
         seats = db.seats_left(state.db)
         if seats == 0:
@@ -183,6 +194,36 @@ def login_page():
                     st.success("Account created. Check your email to confirm it, then log in.")
                 except Exception as error:
                     st.error(db.friendly_error(error))
+
+
+def reset_password_form():
+    """Two steps: email a code, then the code and a new password, which also logs the student in."""
+    if not state.get("reset_email"):
+        with st.form("reset_send"):
+            email = st.text_input("Your account's email")
+            if st.form_submit_button("Email me a code", type="primary") and email.strip():
+                try:
+                    db.send_reset_code(state.db, email.strip())
+                    state.reset_email = email.strip()
+                    st.rerun()
+                except Exception as error:
+                    st.error(db.friendly_error(error))
+        return
+    st.caption(f"We emailed a code to {state.reset_email}. It can take a minute; check your spam folder too.")
+    with st.form("reset_set"):
+        code = st.text_input("Code from the email")
+        password, again = st.text_input("New password (8+ characters)", type="password"), st.text_input("New password again", type="password")
+        if st.form_submit_button("Set new password", type="primary"):
+            if len(password) < 8 or password != again:
+                st.error("The two passwords must match and have at least 8 characters.")
+            else:
+                try:
+                    state.user = db.reset_password(state.db, state.reset_email, code.strip(), password)
+                    state.pop("reset_email")
+                    st.rerun()
+                except Exception as error:
+                    st.error(db.friendly_error(error))
+    st.button("Use a different email", type="tertiary", on_click=lambda: state.pop("reset_email", None))
 
 
 def consent_page(record):

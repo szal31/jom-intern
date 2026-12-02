@@ -172,3 +172,30 @@ def test_database_outage_shows_a_plain_message(monkeypatch):
     log_in(app)
     assert not app.exception
     assert "can't reach its database" in app.error[0].value
+
+
+def test_forgot_password_with_an_emailed_code_logs_the_student_in(monkeypatch):
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    reset = app.tabs[2]
+    by_label(reset.text_input, "Your account's email").input("student@example.com")
+    by_label(reset.button, "Email me a code").click().run(timeout=30)
+    assert store["emails"] == [("reset", "student@example.com")]
+    by_label(app.text_input, "Code from the email").input("000000")
+    by_label(app.text_input, "New password (8+ characters)").input("newpass123")
+    by_label(app.text_input, "New password again").input("newpass123")
+    by_label(app.button, "Set new password").click().run(timeout=30)
+    assert "wrong or has expired" in app.error[0].value
+    by_label(app.text_input, "Code from the email").input("123456")
+    by_label(app.button, "Set new password").click().run(timeout=30)
+    assert not app.exception
+    assert app.title[0].value == "My profile"
+
+
+def test_unconfirmed_email_offers_to_resend(monkeypatch):
+    from core import db
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    monkeypatch.setattr(db, "sign_in", lambda _db, e, p: (_ for _ in ()).throw(Exception("Email not confirmed")))
+    log_in(app)
+    assert "isn't confirmed" in app.error[0].value
+    by_label(app.button, "Send the confirmation email again").click().run(timeout=30)
+    assert store["emails"] == [("confirm", "student@example.com")]
