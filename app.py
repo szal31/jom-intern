@@ -26,7 +26,8 @@ PRIVACY = """**Before you start**
 - This is a pilot for up to 10 students, run by Sanad.
 - Your profile, the resumes and letters you make, and your tracker are stored in a private database. Only you can see them in the app.
 - As the database owner, Sanad can technically read the data, and will only look at yours if you ask for help.
-- Your details are sent to Google's Gemini AI to write your documents. On the free tier, Google may use what's sent to improve its products.
+- Your profile (not your name, phone, email or links) is sent to Google's Gemini AI to write your documents. On the free tier, Google may use what's sent to improve its products, and people at Google may read it.
+- You must be 18 or older to use Jom Intern!, because Google's free Gemini terms require it.
 - You can delete everything, including your account, at any time from **My account**."""
 
 st.set_page_config(page_title="Jom Intern!", page_icon=":material/work:", layout="wide")
