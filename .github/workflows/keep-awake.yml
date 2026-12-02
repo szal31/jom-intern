@@ -11,7 +11,7 @@ on:
 
 jobs:
   ping:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.55 can't install Chromium on ubuntu-latest (26.04)
     timeout-minutes: 10
     steps:
       - name: Touch the database
