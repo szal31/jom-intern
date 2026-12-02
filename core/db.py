@@ -1,6 +1,6 @@
 """Supabase: accounts, each student's own rows (row-level security) and files."""
 import os
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 from postgrest.exceptions import APIError
@@ -151,7 +151,24 @@ def load_job_list(db) -> list[dict]:
     return db.table("jobs").select("*").execute().data
 
 
-def replace_jobs(admin, rows: list[dict]):
-    admin.table("jobs").delete().neq("company", "").execute()
-    if rows:
-        admin.table("jobs").insert(rows).execute()
+def _job_key(job: dict) -> str:
+    return job.get("link") or f"{job.get('company', '').strip().casefold()}|{job.get('role', '').strip().casefold()}"
+
+
+def add_jobs(admin, rows: list[dict], max_age_days: int) -> tuple[int, int]:
+    """Add jobs not listed yet (same link, or same company and role when there's no link), then drop jobs older than
+    the students' window. New rows go in before anything is deleted, so a failed upload never empties the list.
+    Returns (added, removed)."""
+    existing = admin.table("jobs").select("id, company, role, link, date_found").execute().data
+    seen, new = {_job_key(j) for j in existing}, []
+    for row in rows:
+        if _job_key(row) not in seen:
+            seen.add(_job_key(row))
+            new.append(row)
+    if new:
+        admin.table("jobs").insert(new).execute()
+    cutoff = (date.today() - timedelta(days=max_age_days)).isoformat()
+    old = [j["id"] for j in existing if (j.get("date_found") or "") < cutoff]  # no date: never shown, so it goes too
+    if old:
+        admin.table("jobs").delete().in_("id", old).execute()
+    return len(new), len(old)

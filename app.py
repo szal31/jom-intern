@@ -12,7 +12,7 @@ import streamlit as st
 
 from core import db, remember
 from core.checker import check_pack, lines_to_check
-from core.jobs import load_jobs, recommend
+from core.jobs import MAX_AGE_DAYS, load_jobs, recommend
 from core.llm import LLMError
 from core.pack import build_pack, rewrite_paragraph, trim_to_one_page
 from core.profile import empty_profile, extract_profile, merge_profile
@@ -637,13 +637,14 @@ def admin_page():
     else:
         st.write("No errors or checker failures yet.")
     st.subheader("Weekly job list")
+    st.caption("Claude adds each week's list with upload_jobs.py. Use this only as a backup.")
     upload = st.file_uploader("Upload `jobs_export.csv`", type="csv")
-    if upload and st.button("Replace job list"):
+    if upload and st.button("Add to job list"):
         try:
             rows = load_jobs(upload.getvalue())
-            db.replace_jobs(admin, rows)
+            added, removed = db.add_jobs(admin, rows, MAX_AGE_DAYS)
             state.pop("jobs_at", None)
-            st.success(f"Loaded {len(rows)} jobs.")
+            st.success(f"Added {added} new jobs ({len(rows) - added} were already listed). Removed {removed} older than {MAX_AGE_DAYS} days.")
         except ValueError as error:
             st.error(str(error))
 
