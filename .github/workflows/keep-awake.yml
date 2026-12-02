@@ -1,0 +1,46 @@
+# Keeps the pilot usable between visits: Streamlit Community Cloud sleeps an app after 12 hours without visitors,
+# and a free Supabase project pauses after about 7 quiet days (its address then stops working until it is restored by hand).
+# Needs two repository secrets: SUPABASE_URL and SUPABASE_ANON_KEY (Settings > Secrets and variables > Actions).
+# shortcut: GitHub turns scheduled jobs off in a public repo after 60 days without commits; it emails first, and one click re-enables it.
+name: Keep awake
+
+on:
+  schedule:
+    - cron: "23 */8 * * *"  # every 8 hours
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Touch the database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::warning::Add the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets so the database stays awake."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 60 -X POST "$SUPABASE_URL/rest/v1/rpc/pilot_seats_left" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}'
+
+      - name: Visit the app in a browser
+        # A plain HTTP request doesn't count as a visit to Streamlit; a real browser does.
+        run: |
+          pip install --quiet playwright==1.55.0
+          python -m playwright install --with-deps chromium
+          python - <<'EOF'
+          from playwright.sync_api import sync_playwright
+
+          with sync_playwright() as p:
+              page = p.chromium.launch().new_page()
+              page.goto("https://jom-intern.streamlit.app", timeout=120_000)
+              try:  # the app may be asleep: press the wake-up button
+                  page.get_by_role("button", name="Yes, get this app back up!").click(timeout=15_000)
+              except Exception:
+                  pass
+              page.frame_locator("iframe[title='streamlitApp']").get_by_text("Jom Intern!").first.wait_for(timeout=180_000)
+              print("App is awake.")
+          EOF

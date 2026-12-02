@@ -9,25 +9,48 @@ from core.profile import clean_items, clean_lines, with_full_institutions
 
 STYLE = (
     "Write in plain, formal English. No adverbs, no em dashes, active voice with the student as the subject, "
-    "specific facts instead of praise. Never mention certificates."
+    "specific facts instead of praise."
 )
+LETTER_WORDS = 380  # about one page of the letter PDF
+
+_ENTRY = {"type": "object", "properties": {"title": {"type": "string"}, "dates": {"type": "string"}, "bullets": {"type": "array", "items": {"type": "string"}}},
+          "required": ["title", "dates", "bullets"]}
+PACK_SCHEMA = {"type": "object", "required": ["resume", "letter"], "properties": {
+    "resume": {"type": "object", "required": ["summary", "skills", "experience", "projects", "leadership"], "properties": {
+        "summary": {"type": "string"}, "skills": {"type": "array", "items": {"type": "string"}},
+        **{s: {"type": "array", "items": _ENTRY} for s in ("experience", "projects", "leadership")}}},
+    "letter": {"type": "array", "items": {"type": "string"}}}}
+VERIFY_SCHEMA = {"type": "object", "properties": {"untraceable": {"type": "array", "items": {"type": "string"}}}, "required": ["untraceable"]}
+PARAGRAPH_SCHEMA = {"type": "object", "properties": {"paragraph": {"type": "string"}}, "required": ["paragraph"]}
+
+
+def for_model(profile: dict) -> dict:
+    """What the model may see: no name, phone, email or links (it never needs them), and no app settings."""
+    return {k: v for k, v in profile.items() if k not in ("contact", "setup_done", "no_certificates")}
+
+
+def _style(profile: dict) -> str:
+    return STYLE + (" Never mention certificates." if profile.get("no_certificates") else "")
 
 
 def write_pack(profile: dict, job: dict, llm=None, problems=None) -> dict:
     fix = f"\nA previous draft had these problems; avoid them:\n- " + "\n- ".join(problems) if problems else ""
+    window = profile.get("window") or {}
+    availability = ("their availability window" if window.get("start") and window.get("end")
+                    else "no dates or duration, because the student hasn't given their internship dates")
     prompt = (
         "You tailor an internship application. Use ONLY facts from the PROFILE. Never invent employers, skills, "
         "numbers, dates or achievements. You may select, reorder and lightly reword the profile's own lines.\n"
-        f"{STYLE}\n"
+        f"{_style(profile)}\n"
         "Return JSON: {\"resume\": {\"summary\": str, \"skills\": [\"Label: items\"], \"experience\": [{\"title\", \"dates\", \"bullets\"}], "
         "\"projects\": [3 or 4 most relevant, {\"title\", \"dates\", \"bullets\"}], \"leadership\": [{\"title\", \"dates\", \"bullets\"}]}, "
-        "\"letter\": [5 paragraphs: the exact role and company plus who the student is and their availability window; "
+        f"\"letter\": [5 paragraphs: the exact role and company plus who the student is and {availability}; "
         "skills tied to what this team does; soft skills from the student's stories; why this company; thanks and interview request]}.\n"
-        "Titles must be copied exactly from the profile. The letter must name the company and the exact role. "
+        f"Titles must be copied exactly from the profile. The letter must name the company and the exact role, and stay under {LETTER_WORDS} words. "
         "The resume summary must not mention citizenship or availability dates: the app adds availability itself."
-        f"{fix}\n\nPROFILE:\n{json.dumps(profile, ensure_ascii=False)}\n\nJOB:\n{json.dumps(job, ensure_ascii=False)}"
+        f"{fix}\n\nPROFILE:\n{json.dumps(for_model(profile), ensure_ascii=False)}\n\nJOB:\n{json.dumps(job, ensure_ascii=False)}"
     )
-    return clean_pack(ask_json(prompt, llm=llm))
+    return clean_pack(ask_json(prompt, llm=llm, schema=PACK_SCHEMA))
 
 
 def clean_pack(raw: dict) -> dict:
@@ -49,24 +72,26 @@ def verify_pack(pack: dict, profile: dict, llm=None) -> list[str]:
         "Check every resume bullet, the summary and every letter sentence against the PROFILE. "
         "Return JSON {\"untraceable\": [exact sentences or bullets that state a fact not supported by the profile]}. "
         "Opinions and polite phrases are fine.\n\n"
-        f"PROFILE:\n{json.dumps(profile, ensure_ascii=False)}\n\nPACK:\n{json.dumps(pack, ensure_ascii=False)}"
+        f"PROFILE:\n{json.dumps(for_model(profile), ensure_ascii=False)}\n\nPACK:\n{json.dumps(pack, ensure_ascii=False)}"
     )
-    return [s for s in ask_json(prompt, llm=llm).get("untraceable", []) if isinstance(s, str) and s.strip()]
+    return [s for s in ask_json(prompt, llm=llm, schema=VERIFY_SCHEMA).get("untraceable", []) if isinstance(s, str) and s.strip()]
 
 
 def _norm(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", text).casefold().split())
 
 
-def _drop(pack: dict, flagged: list[str]) -> tuple[dict, list[str]]:
-    """Remove flagged lines, matching loosely; return the flags that matched nothing."""
+def _drop(pack: dict, flagged: list[str], removed: list | None = None) -> tuple[dict, list[str]]:
+    """Remove flagged lines, matching loosely, adding each to `removed`; return the flags that matched nothing."""
     targets = {_norm(f): f for f in flagged if _norm(f)}
     found = set()
+    removed = [] if removed is None else removed
 
     def hit(text):
         match = next((t for t in targets if t == _norm(text) or (len(t) > 15 and t in _norm(text))), None)
         if match:
             found.add(match)
+            removed.append(text)
         return match
 
     resume = pack["resume"]
@@ -84,8 +109,8 @@ def _drop(pack: dict, flagged: list[str]) -> tuple[dict, list[str]]:
     return pack, [targets[t] for t in targets if t not in found]
 
 
-def _pin_to_profile(pack: dict, profile: dict) -> dict:
-    """Titles and dates come from the profile, never the model: each entry is matched to its profile entry, and entries that match none are dropped."""
+def _pin_to_profile(pack: dict, profile: dict, removed: list | None = None) -> dict:
+    """Titles and dates come from the profile, never the model: each entry is matched to its profile entry, and entries that match none are dropped (and added to `removed`)."""
     for section in ("experience", "projects", "leadership"):
         originals = profile.get(section) or []
         kept = []
@@ -94,19 +119,25 @@ def _pin_to_profile(pack: dict, profile: dict) -> dict:
                                default=(0, None), key=lambda pair: pair[0])
             if match and score >= 0.85:
                 kept.append({**item, "title": match.get("title", ""), "dates": match.get("dates", "")})
+            elif removed is not None and item.get("title"):
+                removed.append(f"{item['title']} (not a title in your profile)")
         pack["resume"][section] = kept
     return pack
 
 
-def build_pack(profile: dict, job: dict, other_companies: list[str], llm=None, step=lambda message: None) -> tuple[dict, list[str]]:
-    """Write, verify and check, retrying once with the problems; `step` hears each stage for a progress display."""
+def build_pack(profile: dict, job: dict, other_companies: list[str], llm=None, step=lambda message: None, cut: list | None = None) -> tuple[dict, list[str]]:
+    """Write, verify and check, retrying once with the problems; `step` hears each stage for a progress display.
+    Lines removed from the final draft because they couldn't be traced to the profile are added to `cut`."""
     profile = with_full_institutions(profile)  # so the letter names "Universiti Teknologi MARA (UiTM)", not just "UiTM"
     problems = None
     for attempt in range(2):
+        removed = []
         step("Writing your resume and letter" if attempt == 0 else "Fixing what the check found")
-        pack = _pin_to_profile(write_pack(profile, job, llm=llm, problems=problems), profile)
+        pack = _pin_to_profile(write_pack(profile, job, llm=llm, problems=problems), profile, removed)
         step("Checking every line against your profile")
-        pack, missed = _drop(pack, verify_pack(pack, profile, llm=llm))
+        pack, missed = _drop(pack, verify_pack(pack, profile, llm=llm), removed)
+        if cut is not None:
+            cut[:] = removed  # only the draft the student gets counts
         problems = check_pack(pack, profile, job, other_companies) + [f"A flagged line couldn't be removed: {m}" for m in missed]
         if not problems:
             return pack, []
@@ -118,27 +149,28 @@ def rewrite_paragraph(paragraph: str, profile: dict, job: dict, how: str, llm=No
     profile = with_full_institutions(profile)
     prompt = (
         "Rewrite this one cover letter paragraph. Use ONLY facts from the PROFILE. Never add employers, skills, numbers, "
-        f"dates or achievements.\n{STYLE}\nInstruction: {how.strip() or 'make it clearer and more specific to this job'}\n"
+        f"dates or achievements.\n{_style(profile)}\nInstruction: {how.strip() or 'make it clearer and more specific to this job'}\n"
         "Return JSON {\"paragraph\": str}.\n\n"
-        f"PARAGRAPH:\n{paragraph}\n\nPROFILE:\n{json.dumps(profile, ensure_ascii=False)}\n\nJOB:\n{json.dumps(job, ensure_ascii=False)}"
+        f"PARAGRAPH:\n{paragraph}\n\nPROFILE:\n{json.dumps(for_model(profile), ensure_ascii=False)}\n\nJOB:\n{json.dumps(job, ensure_ascii=False)}"
     )
-    text = ask_json(prompt, llm=llm).get("paragraph")
+    text = ask_json(prompt, llm=llm, schema=PARAGRAPH_SCHEMA).get("paragraph")
     if not isinstance(text, str) or not text.strip():
         raise LLMError("The AI didn't return a paragraph. Please try again.")
     return text.strip()
 
 
-def trim_to_one_page(pack: dict, page_count) -> dict:
-    """Trim leadership first, then the last projects, until page_count(pack) is 1."""
+def trim_to_one_page(pack: dict, page_count, cut: list | None = None) -> dict:
+    """Trim leadership first, then the last projects, until page_count(pack) is 1. What goes is added to `cut`."""
     resume = pack["resume"]
+    cut = [] if cut is None else cut
     while page_count(pack) > 1:
         bulleted = [item for item in resume.get("leadership", []) if item.get("bullets")]
         if bulleted:
-            bulleted[-1]["bullets"].pop()
+            cut.append(bulleted[-1]["bullets"].pop())
         elif resume.get("leadership"):
-            resume["leadership"].pop()
+            cut.append(resume["leadership"].pop().get("title", ""))
         elif len(resume.get("projects", [])) > 1:
-            resume["projects"].pop()
+            cut.append(resume["projects"].pop().get("title", ""))
         else:
             break
     return pack

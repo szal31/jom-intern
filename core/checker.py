@@ -16,6 +16,7 @@ IC_NUMBER = re.compile(r"\b\d{6}-?\d{2}-?\d{4}\b")
 AVAILABILITY = re.compile(r"\b(availab\w*|internship|intern|start\w*)\b", re.I)
 MONTHS_LENGTH = re.compile(r"\b(?:\d+|three|four|five|six|twelve)(?:\s*(?:to|-)\s*\d+)?[- ]months?\b", re.I)
 WEEKS_LENGTH = re.compile(r"\b(\d+)(?:\s*(?:to|-)\s*(\d+))?[- ]weeks?\b", re.I)
+LETTER_MAX_WORDS = 450  # the letter PDF holds about 480 words on one page
 OWN_FACT = re.compile(r"project|course|scholarship|livestream|reviews|certificate", re.I)
 
 
@@ -70,6 +71,9 @@ def check_pack(pack: dict, profile: dict, job: dict, other_companies: list[str])
             problems.append(f"Letter doesn't name the company: {job.get('company')}")
         if not contains(letter_text, job.get("role", "")):
             problems.append(f"Letter doesn't name the role: {job.get('role')}")
+        words = len(letter_text.split())
+        if words > LETTER_MAX_WORDS:
+            problems.append(f"The letter is {words} words. Keep it under {LETTER_MAX_WORDS} so it fits on one page.")
 
     for section in ("experience", "projects", "leadership"):
         for item in resume.get(section, []):

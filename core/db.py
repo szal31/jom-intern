@@ -2,9 +2,14 @@
 import os
 from datetime import date, datetime, timezone
 
+import httpx
+from postgrest.exceptions import APIError
+from storage3.exceptions import StorageApiError
 from supabase import create_client
 
 PACK_LIMIT_PER_DAY = 10
+# Network failures (a paused project's address stops resolving) and database or storage errors: the app shows one plain message for these.
+DB_ERRORS = (httpx.HTTPError, APIError, StorageApiError)
 
 
 def friendly_error(error: Exception) -> str:

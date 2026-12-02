@@ -90,6 +90,15 @@ def empty_profile() -> dict:
     return {s: {} if s in DICT_SECTIONS else "" if s in TEXT_SECTIONS else [] for s in PROFILE_SECTIONS}
 
 
+def _schema(example):
+    """A JSON schema from an example value: dicts become objects, lists arrays of their first item, the rest strings."""
+    if isinstance(example, dict):
+        return {"type": "object", "properties": {k: _schema(v) for k, v in example.items()}}
+    if isinstance(example, list):
+        return {"type": "array", "items": _schema(example[0])}
+    return {"type": "string"}
+
+
 def extract_profile(resume_text: str, llm=None) -> dict:
     profile = empty_profile()
     if not resume_text.strip():
@@ -101,7 +110,7 @@ def extract_profile(resume_text: str, llm=None) -> dict:
         "doesn't say it. Never add anything that isn't in the resume. Leave 'stories' and 'window' empty.\n\n"
         f"RESUME:\n{resume_text}"
     )
-    extracted = ask_json(prompt, llm=llm)
+    extracted = ask_json(prompt, llm=llm, schema=_schema(SHAPE))
     for section in PROFILE_SECTIONS:
         value = extracted.get(section)
         if section in ("education", "experience", "projects", "leadership", "stories"):

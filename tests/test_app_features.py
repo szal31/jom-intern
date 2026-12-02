@@ -139,3 +139,36 @@ def test_repeat_signup_says_the_email_was_already_sent(monkeypatch):
     app.tabs[1].text_input[1].input("secret123")
     by_label(app.button, "Create account").click().run(timeout=30)
     assert any("already sent" in e.value for e in app.error)
+
+
+def test_unsaved_profile_edits_are_saved_when_leaving_the_page(monkeypatch):
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    log_in(app)
+    by_label(app.text_input, "Phone").input("019-999 0000")
+    app.radio(key="page").set_value("Internships").run(timeout=30)
+    assert not app.exception
+    assert store["profiles"]["u1"]["data"]["contact"]["phone"] == "019-999 0000"
+
+
+def test_new_pack_shows_downloads_and_letter_text_where_it_was_made(monkeypatch):
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    log_in(app)
+    app.radio(key="page").set_value("Internships").run(timeout=30)
+    by_label(app.text_input, "Company").input("Acme Malaysia")
+    by_label(app.text_input, "Role (exact title)").input("Data Analyst Intern")
+    by_label(app.text_area, "Paste the job description").input("SQL reporting.")
+    [b for b in app.button if b.label == "Make my pack"][-1].click().run(timeout=60)
+    assert not app.exception
+    assert app.subheader[0].value == "Acme Malaysia: Data Analyst Intern"
+    assert len(app.get("download_button")) == 4
+    assert any("Acme Malaysia" in c.value for c in app.code)
+
+
+def test_database_outage_shows_a_plain_message(monkeypatch):
+    import httpx
+    from core import db
+    app, _ = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    monkeypatch.setattr(db, "load_profile", lambda _db, uid: (_ for _ in ()).throw(httpx.ConnectError("getaddrinfo failed")))
+    log_in(app)
+    assert not app.exception
+    assert "can't reach its database" in app.error[0].value

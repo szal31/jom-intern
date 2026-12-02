@@ -6,7 +6,7 @@ import json
 import os
 import time
 from pathlib import Path
-from datetime import date
+from datetime import date, datetime
 
 import streamlit as st
 
@@ -79,6 +79,56 @@ def go_to(page):
     state.page = page
 
 
+def save_profile(data, consent=False):
+    db.save_profile(state.db, state.user.id, data, consent=consent)
+    state.pop("record", None)  # reloaded once on the next run
+
+
+def my_packs():
+    """The student's packs, loaded once and reloaded after any change (state.pop("packs"))."""
+    if "packs" not in state:
+        state.packs = db.list_packs(state.db, state.user.id)
+    return state.packs
+
+
+def job_list():
+    """The weekly list is the same for everyone and changes weekly: reload at most every 10 minutes."""
+    if time.time() - state.get("jobs_at", 0) > 600:
+        state.jobs, state.jobs_at = db.load_job_list(state.db), time.time()
+    return state.jobs
+
+
+FILE_LABELS = {"resume.pdf": "Resume.pdf", "resume.docx": "Resume.docx", "letter.pdf": "Cover letter.pdf", "letter.docx": "Cover letter.docx"}
+
+
+def file_name(profile, company, name):
+    """'Jane Tan - Acme - Resume.pdf': employers see the attachment's name."""
+    student = (profile.get("contact") or {}).get("name", "").strip()
+    return " - ".join(p for p in (student, company, FILE_LABELS[name]) if p)
+
+
+def download_row(profile, company, files, key):
+    """The four files as download buttons; downloading doesn't reload the page."""
+    for column, name in zip(st.columns(4), FILE_LABELS):
+        if name in files:
+            label = FILE_LABELS[name].replace(".pdf", " PDF").replace(".docx", " Word")
+            column.download_button(label, files[name], file_name=file_name(profile, company, name),
+                                   key=f"{key}{name}", on_click="ignore", width="stretch")
+
+
+def bullet_list(lines):
+    return "\n".join(f"- {line}" for line in lines)
+
+
+def parse_date(text):
+    for pattern in ("%d %B %Y", "%d %b %Y", "%d/%m/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime((text or "").strip(), pattern).date()
+        except ValueError:
+            pass
+    return None
+
+
 def log_out():
     """Clear the session; the next run (the login page) also clears the remembered cookie."""
     state.clear()
@@ -138,7 +188,7 @@ def consent_page(record):
     st.title("Welcome")
     st.markdown(PRIVACY)
     if st.checkbox("I understand and agree") and st.button("Continue"):
-        db.save_profile(state.db, state.user.id, (record or {}).get("data") or empty_profile(), consent=True)
+        save_profile((record or {}).get("data") or empty_profile(), consent=True)
         st.rerun()
 
 
@@ -182,19 +232,24 @@ def upload_box(profile, then_step=None):
             else:
                 with st.spinner("Reading your resume..."):
                     state.profile = merge_profile(profile, extract_profile(text, llm=LLM))
-                db.save_profile(state.db, state.user.id, state.profile)
+                save_profile(state.profile)
                 state.profile_version += 1
                 if then_step is not None:
                     state.setup_step = then_step
                 st.rerun()
         except (ValueError, LLMError) as error:
             st.error(str(error))
+        except db.DB_ERRORS:
+            raise
+        except Exception:  # a damaged or password-protected file: the PDF and Word readers raise many kinds of error
+            st.error("Couldn't open that file. It may be damaged or password-protected. Try saving it again as a PDF, or fill in the sections yourself.")
 
 
 def contact_fields(profile, v):
     contact = profile.get("contact") or {}
     left, right = st.columns(2)
-    profile["contact"] = {f: (left if i % 2 == 0 else right).text_input(f.title(), contact.get(f, ""), key=f"c{v}{f}")
+    labels = {"linkedin": "LinkedIn", "github": "GitHub"}
+    profile["contact"] = {f: (left if i % 2 == 0 else right).text_input(labels.get(f, f.title()), contact.get(f, ""), key=f"c{v}{f}")
                           for i, f in enumerate(("name", "email", "phone", "location", "linkedin", "github"))}
     profile["summary"] = st.text_area("A line about you (optional)", profile.get("summary", ""), key=f"sum{v}")
 
@@ -209,6 +264,8 @@ def background_fields(changes):
 def skills_fields(profile, v):
     profile["skills"] = [s for s in st.text_area("Skills, one group per line (e.g. Analytics: Power BI, Excel)", "\n".join(profile.get("skills", [])), key=f"sk{v}", height=180).splitlines() if s.strip()]
     profile["languages"] = [s for s in st.text_area("Languages, one per line", "\n".join(profile.get("languages", [])), key=f"lang{v}").splitlines() if s.strip()]
+    profile["no_certificates"] = st.checkbox("Leave certificates out of my resumes and letters", profile.get("no_certificates", False), key=f"nocert{v}",
+                                             help="Some students prefer to show projects and results instead of course certificates.")
 
 
 def stories_fields(changes):
@@ -219,9 +276,16 @@ def stories_fields(changes):
 def window_fields(profile, v):
     window = profile.get("window") or {}
     left, right = st.columns(2)
+    # Pickers, not free text: the date checks only understand "15 March 2027", and a typed "15/03/2027" silently turned them off.
+    start = left.date_input("Start date", parse_date(window.get("start")), format="DD/MM/YYYY", key=f"ws{v}")
+    end = right.date_input("End date", parse_date(window.get("end")), format="DD/MM/YYYY", key=f"we{v}")
+    for typed in (window.get("start"), window.get("end")):
+        if typed and not parse_date(typed):
+            st.caption(f"Your saved date \"{typed}\" couldn't be read. Please pick it again.")
+    as_text = lambda day: f"{day.day} {day:%B %Y}" if day else ""
     profile["window"] = {
-        "start": left.text_input("Start date (e.g. 15 March 2027)", window.get("start", ""), key=f"ws{v}"),
-        "end": right.text_input("End date (e.g. 4 July 2027)", window.get("end", ""), key=f"we{v}"),
+        "start": as_text(start),
+        "end": as_text(end),
         "weeks": left.text_input("Length in weeks (e.g. 14 to 16)", window.get("weeks", ""), key=f"ww{v}"),
         "locations": right.text_input("Locations, comma separated (e.g. Kuala Lumpur, Selangor)", window.get("locations", ""), key=f"wl{v}"),
     }
@@ -233,7 +297,7 @@ def needs_setup(profile):
 
 def finish_setup(profile):
     profile["setup_done"] = True
-    db.save_profile(state.db, state.user.id, profile)
+    save_profile(profile)
     state.setup_skipped, state.setup_step = True, 0
     st.rerun()
 
@@ -261,13 +325,13 @@ def setup_page():
     row = st.container(horizontal=True, key="setupnav")
     back = forward = skip = row
     if step > 0 and back.button("Back", key="setup_back"):
-        db.save_profile(state.db, state.user.id, profile)
+        save_profile(profile)
         state.setup_step = step - 1
         st.rerun()
     if forward.button("Finish" if step == len(SETUP) - 1 else "Next", type="primary", key="setup_next"):
         if step == len(SETUP) - 1:
             finish_setup(profile)
-        db.save_profile(state.db, state.user.id, profile)
+        save_profile(profile)
         state.setup_step = step + 1
         st.rerun()
     if skip.button("Skip setup", type="tertiary", key="setup_skip"):
@@ -296,9 +360,9 @@ def profile_page():
     with window_tab:
         window_fields(profile, v)
     apply_changes(changes)
-    st.caption("Adding or removing an entry doesn't save. Press Save profile when you're done.")
+    st.caption("Your changes save when you press Save profile or go to another page.")
     if st.button("Save profile", type="primary"):
-        db.save_profile(state.db, state.user.id, profile)
+        save_profile(profile)
         st.success("Saved.")
 
 
@@ -306,17 +370,19 @@ def make_pack(profile, job):
     if db.packs_today(state.db, state.user.id) >= db.PACK_LIMIT_PER_DAY:
         st.warning(f"You've made {db.PACK_LIMIT_PER_DAY} packs today. Come back tomorrow.")
         return False
-    others = sorted({p["company"] for p in db.list_packs(state.db, state.user.id)} | {j["company"] for j in db.load_job_list(state.db)})
+    others = sorted({p["company"] for p in my_packs()} | {j["company"] for j in job_list()})
+    cut, trimmed = [], []
     try:
-        with st.status("Making your pack. This takes up to a minute.", expanded=True) as progress:
-            pack, problems = build_pack(profile, job, others, llm=LLM, step=st.write)
+        with st.status("Making your pack. This usually takes under a minute, and up to 3 when Gemini is busy.", expanded=True) as progress:
+            pack, problems = build_pack(profile, job, others, llm=LLM, step=st.write, cut=cut)
             st.write("Fitting your resume on one page")
-            pack = trim_to_one_page(pack, lambda p: resume_pdf(profile, p)[1])
+            pack = trim_to_one_page(pack, lambda p: resume_pdf(profile, p)[1], trimmed)
             files = {"resume.pdf": resume_pdf(profile, pack)[0], "resume.docx": resume_docx(profile, pack),
                      "letter.pdf": letter_pdf(profile, job, pack), "letter.docx": letter_docx(profile, job, pack),
                      "pack.json": json.dumps({"pack": pack, "job": job}).encode()}
             st.write("Saving your files")
             db.save_pack(state.db, state.user.id, {"company": job["company"], "role": job["role"], "link": job.get("link", ""), "problems": problems}, files)
+            state.pop("packs", None)
             progress.update(label="Saved, with things to fix" if problems else "Your pack is ready", state="complete", expanded=False)
     except LLMError as error:
         db.log_event(state.db, "llm_error", str(error)[:200])
@@ -328,10 +394,36 @@ def make_pack(profile, job):
         return False
     if problems:
         db.log_event(state.db, "checker", f"{len(problems)} problems")  # counts only: problems quote the student's text
-        st.warning("Saved, but please fix these before using it (My packs, then Open pack, then Edit):\n- " + "\n- ".join(problems))
-    else:
-        st.success("Done. Your pack is ready.")
+    state.fresh = {"company": job["company"], "role": job["role"], "letter": pack["letter"], "problems": problems, "cut": cut, "trimmed": trimmed,
+                   "files": {name: data for name, data in files.items() if name in FILE_LABELS}}
     return True
+
+
+def close_fresh():
+    state.pop("fresh", None)
+
+
+def fresh_pack(profile):
+    """The pack just made, where it was made: what was cut, the downloads and the letter as plain text."""
+    fresh = state.get("fresh")
+    if not fresh:
+        return
+    with st.container(border=True, key="fresh"):
+        st.subheader(f"{fresh['company']}: {fresh['role']}")
+        if fresh["problems"]:
+            st.warning("Saved, but please fix these before you use it (Open My packs, then Open pack, then Edit):\n" + bullet_list(fresh["problems"]))
+        else:
+            st.success("Your pack is ready. Read it once against your profile before you send it.")
+        if fresh["cut"]:
+            st.info("Left out because they couldn't be traced to your profile:\n" + bullet_list(fresh["cut"]))
+        if fresh["trimmed"]:
+            st.info("Left out to fit your resume on one page:\n" + bullet_list(fresh["trimmed"]))
+        download_row(profile, fresh["company"], fresh["files"], "fresh")
+        with st.expander("Cover letter as plain text, for online application forms"):
+            st.code("\n\n".join(fresh["letter"]), language=None, wrap_lines=True)
+        row = st.container(horizontal=True)
+        row.button("Open My packs", on_click=go_to, args=("My packs",), key="open_fresh", help="See the highlighted lines and edit the pack.")
+        row.button("Close", on_click=close_fresh, key="close_fresh", type="tertiary")
 
 
 def internships_page(profile):
@@ -340,20 +432,23 @@ def internships_page(profile):
         st.write("Fill in your profile first. Your resume and letters are written only from it.")
         st.button("Go to My profile", on_click=go_to, args=("My profile",), type="primary")
         return
-    picks = recommend(db.load_job_list(state.db), profile, date.today())
+    st.caption("Pick an internship and get a pack: a resume and cover letter written for that one job, only from your profile.")
+    panel = st.container()  # filled last, so a pack made further down this page shows here straight away
+    picks = recommend(job_list(), profile, date.today())
+    made = {(p["company"], p["role"]) for p in my_packs()}
     if picks:
         recommended, own = st.tabs(["Recommended", "Paste my own"], default="Recommended")
     else:
         st.write("No recommended internships for your locations this week. Paste any job ad you find, from LinkedIn, JobStreet or a company site.")
         recommended, own = None, st.container()
     for i, job in enumerate(picks):
-        with recommended, st.expander(f"**{job['company']}**: {job['role']} ({job['location']})"):
+        done = " · pack made" if (job["company"], job["role"]) in made else ""
+        with recommended, st.expander(f"**{job['company']}**: {job['role']} ({job['location']}){done}"):
             st.write(job["posting_text"][:800])
             if job["link"]:
                 st.link_button("Open posting", job["link"])
-            if st.button("Make my pack", key=f"rec{i}", type="primary") and make_pack(profile, {k: job[k] for k in ("company", "role", "link", "posting_text")} | {"address": job["location"]}):
-                st.button("Open My packs", on_click=go_to, args=("My packs",), key=f"open{i}")
-    made = False
+            if st.button("Make another pack" if done else "Make my pack", key=f"rec{i}", type="secondary" if done else "primary"):
+                make_pack(profile, {k: job[k] for k in ("company", "role", "link", "posting_text")} | {"address": job["location"]})
     with own, st.form("own"):
         job = {"company": st.text_input("Company"), "role": st.text_input("Role (exact title)"), "link": st.text_input("Link (optional)"),
                "address": st.text_input("Office address (optional)"), "posting_text": st.text_area("Paste the job description")}
@@ -362,37 +457,44 @@ def internships_page(profile):
             if not (job["company"] and job["role"] and job["posting_text"]):
                 st.error("Company, role and job description are needed.")
             else:
-                made = make_pack(profile, job)
-    if made:  # outside the form: Streamlit allows callbacks only on a form's submit button
-        own.button("Open My packs", on_click=go_to, args=("My packs",), key="open_own")
+                make_pack(profile, job)
+    with panel:
+        fresh_pack(profile)
 
 
 def packs_page(profile):
     st.title("My packs")
-    packs = db.list_packs(state.db, state.user.id)
+    packs = my_packs()
     if not packs:
         st.write("No packs yet. Each internship you pick gets its own resume and cover letter.")
         st.button("Find an internship", on_click=go_to, args=("Internships",), type="primary")
     for row in packs:
         flag = " (needs fixes)" if row.get("problems") else ""
         with st.expander(f"**{row['company']}**: {row['role']}{flag}"):
-            st.html(f"{status_tag(row['status'])}<span class='jom-meta'>made {html.escape(row['created_at'][:10])}</span>")
-            files = row.get("files") or {}
-            for problem in row.get("problems") or []:
-                st.warning(problem)
-            if "pack.json" in files and st.toggle("Open pack", key=f"open{row['id']}"):
-                pack_view(row, profile)
-            if st.toggle("Show downloads", key=f"dl{row['id']}"):
-                columns = st.columns(4)
-                for column, name in zip(columns, ("resume.pdf", "resume.docx", "letter.pdf", "letter.docx")):
-                    if name in files:
-                        column.download_button(name, db.download(state.db, files[name]), file_name=f"{row['company']} {name}", key=f"{row['id']}{name}")
-            left, right, button = st.columns([1, 2, 1], vertical_alignment="bottom")
-            status = left.selectbox("Status", STATUSES, STATUSES.index(row["status"]) if row["status"] in STATUSES else 0, key=f"s{row['id']}")
-            notes = right.text_input("Notes", row.get("notes") or "", key=f"n{row['id']}")
-            if button.button("Save status", key=f"save{row['id']}"):
-                db.update_pack(state.db, row["id"], status=status, notes=notes)
-                st.rerun()
+            pack_row(row, profile)
+
+
+@st.fragment
+def pack_row(row, profile):
+    """One pack; its toggles and buttons rerun only this part of the page."""
+    st.html(f"{status_tag(row['status'])}<span class='jom-meta'>made {html.escape(row['created_at'][:10])}</span>")
+    files = row.get("files") or {}
+    for problem in row.get("problems") or []:
+        st.warning(problem)
+    if "pack.json" in files and st.toggle("Open pack", key=f"open{row['id']}"):
+        pack_view(row, profile)
+    if st.toggle("Show downloads", key=f"dl{row['id']}"):
+        key = f"bytes{row['id']}"
+        if key not in state:  # fetched once per session; Save edits clears it
+            state[key] = {name: db.download(state.db, files[name]) for name in FILE_LABELS if name in files}
+        download_row(profile, row["company"], state[key], row["id"])
+    left, right, button = st.columns([1, 2, 1], vertical_alignment="bottom")
+    status = left.selectbox("Status", STATUSES, STATUSES.index(row["status"]) if row["status"] in STATUSES else 0, key=f"s{row['id']}")
+    notes = right.text_input("Notes", row.get("notes") or "", key=f"n{row['id']}")
+    if button.button("Save status", key=f"save{row['id']}"):
+        db.update_pack(state.db, row["id"], status=status, notes=notes)
+        state.pop("packs", None)
+        st.rerun()
 
 
 def pack_view(row, profile):
@@ -413,6 +515,8 @@ def pack_view(row, profile):
         left, right = st.columns(2)
         left.html(resume_html(profile, pack, marked))
         right.html(letter_html(profile, job, pack, marked))
+        with st.expander("Cover letter as plain text, for online application forms"):
+            st.code("\n\n".join(pack["letter"]), language=None, wrap_lines=True)
 
 
 def edit_pack(row, profile, data):
@@ -460,26 +564,30 @@ def edit_pack(row, profile, data):
     for problem in problems:
         st.warning(problem)
     if st.checkbox("I've checked this and it's true", key=f"ok{rid}{v}") and st.button("Save edits", key=f"sl{rid}{v}", type="primary"):
-        files = row.get("files") or {}
-        saved = trim_to_one_page(copy.deepcopy(pack), lambda p: resume_pdf(profile, p)[1])
+        files, trimmed = row.get("files") or {}, []
+        saved = trim_to_one_page(copy.deepcopy(pack), lambda p: resume_pdf(profile, p)[1], trimmed)
         for name, content in {"resume.pdf": resume_pdf(profile, saved)[0], "resume.docx": resume_docx(profile, saved),
                               "letter.pdf": letter_pdf(profile, job, saved), "letter.docx": letter_docx(profile, job, saved),
                               "pack.json": json.dumps({"pack": saved, "job": job}).encode()}.items():
             if name in files:
                 state.db.storage.from_("packs").upload(files[name], content, {"upsert": "true"})
         db.update_pack(state.db, rid, problems=problems)
+        state.pop("packs", None)
+        state.pop(f"bytes{rid}", None)
         st.success("Saved. Your downloads now have these edits.")
+        if trimmed:
+            st.info("Left out of the downloaded resume to fit one page:\n" + bullet_list(trimmed))
 
 
 def tracker_page():
     st.title("Tracker")
-    packs = db.list_packs(state.db, state.user.id)
+    packs = my_packs()
     if not packs:
         st.write("Every pack you make is listed here with its status, ready to download as a spreadsheet.")
         st.button("Find an internship", on_click=go_to, args=("Internships",), type="primary", key="tracker_empty")
         return
-    st.dataframe([{k: p.get(k) for k in ("company", "role", "status", "notes", "link")} | {"made": p["created_at"][:10]} for p in packs], use_container_width=True)
-    st.download_button("Download as Excel", tracker_xlsx(packs), file_name="jom_intern_tracker.xlsx")
+    st.dataframe([{k: p.get(k) for k in ("company", "role", "status", "notes", "link")} | {"made": p["created_at"][:10]} for p in packs], width="stretch")
+    st.download_button("Download as Excel", tracker_xlsx(packs), file_name="jom_intern_tracker.xlsx", on_click="ignore")
 
 
 def account_page():
@@ -519,12 +627,12 @@ def admin_page():
                 st.error(f"Couldn't delete that account: {type(error).__name__}. Try again.")
     st.subheader("Packs per student per day")
     if stats["usage"]:
-        st.dataframe(stats["usage"], use_container_width=True)
+        st.dataframe(stats["usage"], width="stretch")
     else:
         st.write("No packs made yet.")
     st.subheader("Recent errors and checker failures")
     if stats["events"]:
-        st.dataframe(stats["events"], use_container_width=True)
+        st.dataframe(stats["events"], width="stretch")
     else:
         st.write("No errors or checker failures yet.")
     st.subheader("Weekly job list")
@@ -533,53 +641,83 @@ def admin_page():
         try:
             rows = load_jobs(upload.getvalue())
             db.replace_jobs(admin, rows)
+            state.pop("jobs_at", None)
             st.success(f"Loaded {len(rows)} jobs.")
         except ValueError as error:
             st.error(str(error))
 
 
-if not state.user:
-    login_page()
-    st.stop()
-
-record = db.load_profile(state.db, state.user.id)
-if not record or not record.get("consent_at"):
-    consent_page(record)
-    st.stop()
-
-profile = record["data"] or empty_profile()
-if state.get("profile_user") != state.user.id:  # working copy for the profile page; other pages use what's saved
-    state.profile, state.profile_version, state.profile_user = json.loads(json.dumps(profile)), 0, state.user.id
-pages = ["My profile", "Internships", "My packs", "Tracker", "My account"] + (["Admin"] if is_admin(state.user.email) else [])
 ICONS = {"My profile": "person", "Internships": "work", "My packs": "folder_open", "Tracker": "table_chart", "My account": "manage_accounts", "Admin": "admin_panel_settings"}
-try:  # the refresh token rotates; keep the browser's copy current so a reload logs straight back in
-    token = db.session_token(state.db)
-except Exception:
-    token = None
-if token and state.get("remember_until") and token != state.get("saved_token"):
-    remember.write(token, state.remember_until)
-    state.saved_token = token
-with st.container(key="topbar", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", wrap=False):
-    st.html('<p class="jom-brand">Jom Intern!</p>', width="content")
-    if st.button("Log out", key="logout"):
-        db.sign_out(state.db)
-        log_out()
-        st.rerun()
-page = st.container(key="nav").radio("Go to", pages, key="page", horizontal=True, width="stretch", label_visibility="collapsed",
-                                     format_func=lambda p: f":material/{ICONS[p]}: {p}")
 
-if page == "My profile":
-    if needs_setup(state.profile):
-        setup_page()
+
+def nav_changed():
+    """Leaving the profile page: draw it once more, so what was just typed reaches the working copy, then save and move on."""
+    if state.get("shown_page") == "My profile" and state.page != "My profile":
+        state.next_page, state.page = state.page, "My profile"
+
+
+def main():
+    if not state.user:
+        login_page()
+        return
+    if "record" not in state:  # loaded once; save_profile clears it
+        state.record = db.load_profile(state.db, state.user.id)
+    record = state.record
+    if not record or not record.get("consent_at"):
+        consent_page(record)
+        return
+
+    profile = record["data"] or empty_profile()
+    if state.get("profile_user") != state.user.id:  # working copy for the profile page; other pages use what's saved
+        state.profile, state.profile_version, state.profile_user = json.loads(json.dumps(profile)), 0, state.user.id
+    pages = ["My profile", "Internships", "My packs", "Tracker", "My account"] + (["Admin"] if is_admin(state.user.email) else [])
+    try:  # the refresh token rotates; keep the browser's copy current so a reload logs straight back in
+        token = db.session_token(state.db)
+    except Exception:
+        token = None
+    if token and state.get("remember_until") and token != state.get("saved_token"):
+        remember.write(token, state.remember_until)
+        state.saved_token = token
+    with st.container(key="topbar", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", wrap=False):
+        st.html('<p class="jom-brand">Jom Intern!</p>', width="content")
+        if st.button("Log out", key="logout"):
+            db.sign_out(state.db)
+            log_out()
+            st.rerun()
+    if "goto" in state:
+        state.page = state.pop("goto")
+    page = st.container(key="nav").radio("Go to", pages, key="page", horizontal=True, width="stretch", label_visibility="collapsed",
+                                         format_func=lambda p: f":material/{ICONS[p]}: {p}", on_change=nav_changed)
+    state.shown_page = page
+    if state.pop("profile_saved_note", False):
+        st.toast("Saved your profile changes.")
+
+    if page == "My profile":
+        if needs_setup(state.profile):
+            setup_page()
+        else:
+            profile_page()
+        if "next_page" in state:  # edits left unsaved on the profile page: packs must use them
+            if state.profile != profile:
+                save_profile(state.profile)
+                state.profile_saved_note = True
+            state.goto = state.pop("next_page")
+            st.rerun()
+    elif page == "Internships":
+        internships_page(profile)
+    elif page == "My packs":
+        packs_page(profile)
+    elif page == "Tracker":
+        tracker_page()
+    elif page == "My account":
+        account_page()
     else:
-        profile_page()
-elif page == "Internships":
-    internships_page(profile)
-elif page == "My packs":
-    packs_page(profile)
-elif page == "Tracker":
-    tracker_page()
-elif page == "My account":
-    account_page()
-else:
-    admin_page()
+        admin_page()
+
+
+try:
+    main()
+except db.DB_ERRORS:  # usually the free database pausing after a quiet week, or waking up
+    st.error("Jom Intern! can't reach its database right now. It may be waking up after a quiet spell. "
+             "Please try again in a minute, and tell Sanad if it keeps happening.")
+    st.button("Try again")

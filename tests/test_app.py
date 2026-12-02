@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -32,10 +33,11 @@ def test_full_flow_with_fakes(monkeypatch):
     assert app.title[0].value == "My profile"
 
     by_label(app.text_input, "Name").input("Test Student")
-    by_label(app.text_input, "Start date (e.g. 15 March 2027)").input("15 March 2027")
-    by_label(app.text_input, "End date (e.g. 4 July 2027)").input("4 July 2027")
+    by_label(app.date_input, "Start date").set_value(date(2027, 3, 15))
+    by_label(app.date_input, "End date").set_value(date(2027, 7, 4))
     by_label(app.button, "Save profile").click().run(timeout=30)
     assert store["profiles"]["u1"]["data"]["contact"]["name"] == "Test Student"
+    assert store["profiles"]["u1"]["data"]["window"]["start"] == "15 March 2027"
 
     app.radio(key="page").set_value("Internships").run(timeout=30)
     by_label(app.text_input, "Company").input("Acme Malaysia")

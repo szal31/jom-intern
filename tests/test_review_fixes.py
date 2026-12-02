@@ -120,7 +120,7 @@ def test_remove_story_keeps_the_right_one(monkeypatch):
 def test_clean_pack_from_paste_form_does_not_crash(monkeypatch):
     import core.pack
     app, store = logged_in_app(monkeypatch, {**empty_profile(), "contact": {"name": "Jane Tan", "email": "j@example.com"}})
-    monkeypatch.setattr(core.pack, "build_pack", lambda profile, job, others, llm=None, step=None: (copy.deepcopy(GOOD), []))
+    monkeypatch.setattr(core.pack, "build_pack", lambda profile, job, others, llm=None, step=None, cut=None: (copy.deepcopy(GOOD), []))
     app.radio(key="page").set_value("Internships").run(timeout=30)
     by_label(app.text_input, "Company").input("Acme Malaysia")
     by_label(app.text_input, "Role (exact title)").input("Data Analyst Intern")
