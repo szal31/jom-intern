@@ -12,6 +12,7 @@ import streamlit as st
 
 from core import db, remember
 from core.checker import check_pack, lines_to_check
+from core.fit import check_fit, fit_summary
 from core.jobs import MAX_AGE_DAYS, load_jobs, recommend
 from core.llm import LLMError
 from core.pack import build_pack, rewrite_paragraph, trim_to_one_page
@@ -468,6 +469,31 @@ def fresh_pack(profile):
         row.button("Close", on_click=close_fresh, key="close_fresh", type="tertiary")
 
 
+def fit_box(profile, job, clicked):
+    """The requirement checklist for one job: worked out on click, then kept for the session (one Gemini call per job and profile)."""
+    key = json.dumps([job.get("company"), job.get("role"), job.get("posting_text"), profile], sort_keys=True)
+    fits = state.setdefault("fits", {})
+    if clicked and key not in fits:
+        try:
+            with st.spinner("Reading what the posting asks for..."):
+                fits[key] = check_fit(profile, job, llm=LLM)
+        except LLMError as error:
+            st.error(str(error))
+    fit = fits.get(key)
+    if fit is None:
+        return
+    with st.container(border=True):
+        if not fit:
+            st.write("Couldn't find any requirements in this posting.")
+            return
+        st.markdown(f"**{fit_summary(fit)}**")
+        for row in fit:
+            need = "must-have" if row["must"] else "nice to have"
+            found = "covered by " + "; ".join(row["covered_by"]) if row["covered_by"] else "not in your profile"
+            st.markdown(f"{':material/check_circle:' if row['covered_by'] else ':material/cancel:'} **{row['requirement']}** ({need}): {found}")
+        st.caption("Missing items stay out of your pack: it only uses what's in your profile. If you do have one, add it to My profile first.")
+
+
 def internships_page(profile):
     st.title("Internships")
     if not (profile.get("contact") or {}).get("name"):
@@ -489,16 +515,24 @@ def internships_page(profile):
             st.write(job["posting_text"][:800])
             if job["link"]:
                 st.link_button("Open posting", job["link"])
-            if st.button("Make another pack" if done else "Make my pack", key=f"rec{i}", type="secondary" if done else "primary"):
+            row = st.container(horizontal=True)
+            make = row.button("Make another pack" if done else "Make my pack", key=f"rec{i}", type="secondary" if done else "primary")
+            check = row.button("Check my fit", key=f"fit{i}")
+            fit_box(profile, job, check)
+            if make:
                 make_pack(profile, {k: job[k] for k in ("company", "role", "link", "posting_text")} | {"address": job["location"]})
-    with own, st.form("own"):
-        job = {"company": st.text_input("Company"), "role": st.text_input("Role (exact title)"), "link": st.text_input("Link (optional)"),
-               "address": st.text_input("Office address (optional)"), "posting_text": st.text_area("Paste the job description")}
-        st.caption("Paste the full job ad: the letter uses what the team does.")
-        if st.form_submit_button("Make my pack", type="primary"):
-            if not (job["company"] and job["role"] and job["posting_text"]):
-                st.error("Company, role and job description are needed.")
-            else:
+    with own:
+        with st.form("own"):
+            job = {"company": st.text_input("Company"), "role": st.text_input("Role (exact title)"), "link": st.text_input("Link (optional)"),
+                   "address": st.text_input("Office address (optional)"), "posting_text": st.text_area("Paste the job description")}
+            st.caption("Paste the full job ad: the letter uses what the team does.")
+            row = st.container(horizontal=True)
+            make, check = row.form_submit_button("Make my pack", type="primary"), row.form_submit_button("Check my fit")
+        if (make or check) and not (job["company"] and job["role"] and job["posting_text"]):
+            st.error("Company, role and job description are needed.")
+        elif job["posting_text"]:
+            fit_box(profile, job, check)
+            if make:
                 make_pack(profile, job)
     with panel:
         fresh_pack(profile)

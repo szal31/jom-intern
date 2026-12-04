@@ -199,3 +199,22 @@ def test_unconfirmed_email_offers_to_resend(monkeypatch):
     assert "isn't confirmed" in app.error[0].value
     by_label(app.button, "Send the confirmation email again").click().run(timeout=30)
     assert store["emails"] == [("confirm", "student@example.com")]
+
+
+def test_check_my_fit_shows_the_checklist_once_per_job(monkeypatch):
+    import core.fit
+    calls = []
+    real = core.fit.check_fit
+    monkeypatch.setattr(core.fit, "check_fit", lambda *a, **k: calls.append(1) or real(*a, **k))
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    log_in(app)
+    app.radio(key="page").set_value("Internships").run(timeout=30)
+    by_label(app.text_input, "Company").input("Acme Malaysia")
+    by_label(app.text_input, "Role (exact title)").input("Data Analyst Intern")
+    by_label(app.text_area, "Paste the job description").input("Power BI required. Tableau a plus.")
+    by_label(app.button, "Check my fit").click().run(timeout=30)
+    assert not app.exception
+    text = " ".join(m.value for m in app.markdown)
+    assert "Your profile covers 1 of 2." in text and "Skills: Analytics: Power BI, Excel" in text and "not in your profile" in text
+    by_label(app.button, "Check my fit").click().run(timeout=30)
+    assert len(calls) == 1 and not store["packs"]
