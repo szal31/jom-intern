@@ -5,6 +5,7 @@ import re
 from datetime import date, timedelta
 
 JOB_COLUMNS = ["company", "role", "link", "location", "posting_text", "date_found", "company_type"]
+OPTIONAL_COLUMNS = ["domain"]  # the company's website, for its logo
 MAX_AGE_DAYS = 30
 
 
@@ -13,7 +14,7 @@ def load_jobs(csv_bytes: bytes) -> list[dict]:
     missing = [c for c in JOB_COLUMNS if c not in (reader.fieldnames or [])]
     if missing:
         raise ValueError(f"The job list is missing columns: {', '.join(missing)}")
-    return [{c: (row.get(c) or "").strip() for c in JOB_COLUMNS} for row in reader if (row.get("company") or "").strip()]
+    return [{c: (row.get(c) or "").strip() for c in JOB_COLUMNS + OPTIONAL_COLUMNS} for row in reader if (row.get("company") or "").strip()]
 
 
 REGIONS = [  # first match wins; postings write places many ways

@@ -263,3 +263,23 @@ def test_internship_search_narrows_the_cards(monkeypatch):
     app.text_input(key="jobsearch").input("beta").run(timeout=30)
     assert not app.exception
     assert "Kuala Lumpur · 1 internship" in [h.value for h in app.subheader]
+
+
+def test_internship_card_shows_logo_summary_and_tidy_lists(monkeypatch):
+    import datetime
+    app, _ = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    card = {"summary": "Price group insurance quotes.", "facts": {"duration": "Not stated", "work_mode": "On-site"},
+            "duties": ["Prepare quotes"], "wants": ["Actuarial degree"]}
+    jobs = [{"company": "Allianz", "role": "EB Pricing intern", "link": "", "location": "Kuala Lumpur", "posting_text": "Responsibilities:\nQuote.",
+             "date_found": datetime.date.today().isoformat(), "company_type": "1 MNC", "domain": "allianz.com.my", "card": card},
+            {"company": "Beta", "role": "Intern", "link": "", "location": "Kuala Lumpur", "posting_text": "Duties:\nHelp.",
+             "date_found": datetime.date.today().isoformat(), "company_type": "3 Smaller"}]
+    monkeypatch.setattr("core.db.load_job_list", lambda _db: jobs)
+    log_in(app)
+    app.radio(key="page").set_value("Internships").run(timeout=30)
+    assert not app.exception
+    page = html_of(app)
+    assert "favicons?domain=allianz.com.my" in page and "Price group insurance quotes." in page and "On-site" in page
+    assert "jom-initial" in page  # Beta has no domain: the initial tile stays
+    text = " ".join(m.value for m in app.markdown)
+    assert "Prepare quotes" in text and "**Duties:**" in text  # Beta's ad, tidied

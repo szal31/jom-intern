@@ -14,6 +14,7 @@ from core import db, remember
 from core.answers import answer_problems, draft_answers
 from core.checker import LETTER_MAX_WORDS, check_pack, lines_to_check
 from core.fit import check_fit, fit_summary
+from core.job_cards import logo_url
 from core.jobs import MAX_AGE_DAYS, by_region, job_kind, load_jobs, recommend
 from core.llm import LLMError
 from core.pack import build_pack, rewrite_paragraph, trim_to_one_page
@@ -280,12 +281,48 @@ def home_page(profile):
 
 
 def job_card_head(job, made=False):
-    """Initial tile, role, company and place, and tags: the top of an internship card."""
+    """Logo (or initial tile), role, company and place, and tags: the top of an internship card."""
     tags = [("MNC" if "MNC" in job.get("company_type", "") else "GLC" if "GLC" in job.get("company_type", "") else "", "blue"),
             ("new" if (date.today() - date.fromisoformat(job["date_found"])).days <= 7 else "", "green"), ("pack made" if made else "", "grey")]
-    return (f'<div class="jom-card-head"><span class="jom-initial">{html.escape(job["company"][:1].upper())}</span><div>'
+    logo = logo_url(job.get("domain") or "")
+    tile = (f'<span class="jom-logo"><img src="{html.escape(logo)}" alt="{html.escape(job["company"])} logo" loading="lazy"></span>' if logo
+            else f'<span class="jom-initial">{html.escape(job["company"][:1].upper())}</span>')
+    return (f'<div class="jom-card-head">{tile}<div>'
             f'<p class="jom-card-role">{html.escape(job["role"])}</p><p class="jom-card-meta">{html.escape(job["company"])} · {html.escape(job["location"])}</p>'
             + "".join(f'<span class="jom-tag jom-tag--{tone}">{text}</span>' for text, tone in tags if text) + "</div></div>")
+
+
+FACT_LABELS = {"duration": "Duration", "work_mode": "Work", "degree": "Degree", "allowance": "Allowance"}
+
+
+def job_card_body(job):
+    """The card's one-line summary and quick facts, when the job has a summary."""
+    card = job.get("card") or {}
+    if not card.get("summary"):
+        return ""
+    facts = "".join(f'<span class="jom-fact"><b>{FACT_LABELS[k]}</b> {html.escape(v)}</span>' for k, v in (card.get("facts") or {}).items() if k in FACT_LABELS)
+    return f'<p class="jom-card-summary">{html.escape(card["summary"])}</p>' + (f'<div class="jom-facts">{facts}</div>' if facts else "")
+
+
+def tidy_ad(text):
+    """An ad with no summary, as short paragraphs: one per line, headings ending in ':' in bold."""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    return "\n\n".join(f"**{line}**" if line.endswith(":") and len(line) < 60 else line for line in lines)
+
+
+def job_details(job, key):
+    """Inside a card: what you'll do and what they want, the full ad on request, and the link."""
+    card = job.get("card") or {}
+    if card.get("duties") or card.get("wants"):
+        for title, items in (("What you'll do", card.get("duties")), ("What they want", card.get("wants"))):
+            if items:
+                st.markdown(f"**{title}**\n" + "\n".join(f"- {item}" for item in items))
+        if st.toggle("Show the full ad", key=f"fullad{key}"):
+            st.markdown(tidy_ad(job["posting_text"]))
+    else:
+        st.markdown(tidy_ad(job["posting_text"]))
+    if job["link"]:
+        st.link_button("Open the posting", job["link"], icon=":material/open_in_new:")
 
 
 def consent_page(record):
@@ -597,14 +634,12 @@ def internships_page(profile):
             for slot, (i, job) in enumerate(group):
                 done = (job["company"], job["role"]) in made
                 with columns[slot % 2].container(border=True, key=f"jobcard{i}"):
-                    st.html(job_card_head(job, done))
+                    st.html(job_card_head(job, done) + job_card_body(job))
                     row = st.container(horizontal=True)
                     make = row.button("Make another pack" if done else "Make my pack", key=f"rec{i}", type="secondary" if done else "primary")
                     check = row.button("Check my fit", key=f"fit{i}")
-                    with st.expander("Read the posting"):
-                        st.write(job["posting_text"])
-                        if job["link"]:
-                            st.link_button("Open posting", job["link"])
+                    with st.expander("What you'll do and what they want" if (job.get("card") or {}).get("duties") else "Read the posting"):
+                        job_details(job, i)
                     fit_box(profile, job, check)
                     if make:
                         make_pack(profile, {k: job[k] for k in ("company", "role", "link", "posting_text")} | {"address": job["location"]})

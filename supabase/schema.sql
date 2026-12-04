@@ -36,7 +36,9 @@ create table public.events (
 create table public.jobs (
   id bigint generated always as identity primary key,
   company text, role text, link text, location text,
-  posting_text text, date_found date, company_type text
+  posting_text text, date_found date, company_type text,
+  domain text,  -- the company's website, for its logo
+  card jsonb    -- a short summary of the ad for its card, made once by upload_jobs.py
 );
 
 alter table public.profiles enable row level security;

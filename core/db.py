@@ -179,16 +179,18 @@ def _job_key(job: dict) -> str:
     return job.get("link") or f"{job.get('company', '').strip().casefold()}|{job.get('role', '').strip().casefold()}"
 
 
-def add_jobs(admin, rows: list[dict], max_age_days: int) -> tuple[int, int]:
+def add_jobs(admin, rows: list[dict], max_age_days: int, enrich=None) -> tuple[int, int]:
     """Add jobs not listed yet (same link, or same company and role when there's no link), then drop jobs older than
     the students' window. New rows go in before anything is deleted, so a failed upload never empties the list.
-    Returns (added, removed)."""
+    `enrich(row) -> row` runs on new rows only (it adds the card summary). Returns (added, removed)."""
     existing = admin.table("jobs").select("id, company, role, link, date_found").execute().data
     seen, new = {_job_key(j) for j in existing}, []
     for row in rows:
         if _job_key(row) not in seen:
             seen.add(_job_key(row))
             new.append(row)
+    if enrich:
+        new = [enrich(row) for row in new]
     if new:
         admin.table("jobs").insert(new).execute()
     cutoff = (date.today() - timedelta(days=max_age_days)).isoformat()
