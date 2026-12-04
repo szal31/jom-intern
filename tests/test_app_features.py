@@ -218,3 +218,21 @@ def test_check_my_fit_shows_the_checklist_once_per_job(monkeypatch):
     assert "Your profile covers 1 of 2." in text and "Skills: Analytics: Power BI, Excel" in text and "not in your profile" in text
     by_label(app.button, "Check my fit").click().run(timeout=30)
     assert len(calls) == 1 and not store["packs"]
+
+
+def test_answers_tab_drafts_why_this_company_and_why_you(monkeypatch):
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    log_in(app)
+    app.radio(key="page").set_value("Internships").run(timeout=30)
+    by_label(app.text_input, "Company").input("Acme Malaysia")
+    by_label(app.text_input, "Role (exact title)").input("Data Analyst Intern")
+    by_label(app.text_area, "Paste the job description").input("SQL reporting.")
+    [b for b in app.button if b.label == "Make my pack"][-1].click().run(timeout=60)
+    app.radio(key="page").set_value("My packs").run(timeout=30)
+    app.toggle(key="openp0").set_value(True).run(timeout=30)
+    by_label(app.text_input, "Another question from the form (optional)").input("What do you hope to learn?")
+    by_label(app.button, "Draft my answers").click().run(timeout=30)
+    assert not app.exception
+    labels = [t.label for t in app.text_area]
+    assert "Why do you want to work at Acme Malaysia?" in labels and "Why are you a good fit for this role?" in labels
+    assert "What do you hope to learn?" in labels

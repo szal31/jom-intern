@@ -11,6 +11,7 @@ from datetime import date, datetime
 import streamlit as st
 
 from core import db, remember
+from core.answers import answer_problems, draft_answers
 from core.checker import check_pack, lines_to_check
 from core.fit import check_fit, fit_summary
 from core.jobs import MAX_AGE_DAYS, load_jobs, recommend
@@ -583,9 +584,11 @@ def pack_view(row, profile):
         state[key] = {"pack": saved["pack"], "job": saved["job"], "v": 0,
                       "items": {s: copy.deepcopy(saved["pack"]["resume"].get(s) or []) for s in ("experience", "projects", "leadership")}}
     data = state[key]
-    preview, edit = st.tabs(["Preview", "Edit"], key=f"tabs{row['id']}")
+    preview, edit, answers = st.tabs(["Preview", "Edit", "Answers"], key=f"tabs{row['id']}")
     with edit:  # drawn first so the preview shows this run's edits
         edit_pack(row, profile, data)
+    with answers:
+        answers_tab(row, profile, data)
     with preview:
         pack, job = data["pack"], data["job"]
         marked = lines_to_check(pack, profile)
@@ -595,6 +598,31 @@ def pack_view(row, profile):
         right.html(letter_html(profile, job, pack, marked))
         with st.expander("Cover letter as plain text, for online application forms"):
             st.code("\n\n".join(pack["letter"]), language=None, wrap_lines=True)
+
+
+def answers_tab(row, profile, data):
+    """Draft answers to the questions most forms ask, on request (one Gemini call), then edit and save them with the pack."""
+    pack, job, v, rid = data["pack"], data["job"], data["v"], row["id"]
+    st.caption("Most application forms ask why this company and why you. Draft answers here from your profile, then edit them and paste them into the form.")
+    extra = st.text_input("Another question from the form (optional)", key=f"q{rid}", placeholder="e.g. What do you hope to learn in this internship?")
+    if st.button("Draft again" if pack.get("answers") else "Draft my answers", key=f"da{rid}{v}", type="secondary" if pack.get("answers") else "primary"):
+        try:
+            with st.spinner("Writing your answers..."):
+                pack["answers"] = draft_answers(profile, job, extra, llm=LLM)
+            data["v"] += 1
+            st.rerun()
+        except LLMError as error:
+            st.error(str(error))
+    if not pack.get("answers"):
+        return
+    for i, answer in enumerate(pack["answers"]):
+        answer["answer"] = st.text_area(answer["question"], answer["answer"], key=f"ans{i}{rid}{v}", height=160)
+    others = sorted({p["company"] for p in my_packs()} | {j["company"] for j in job_list()})
+    for problem in answer_problems(pack["answers"], profile, job, others):
+        st.warning(problem)
+    if st.button("Save answers", key=f"sa{rid}{v}"):
+        state.db.storage.from_("packs").upload(row["files"]["pack.json"], json.dumps({"pack": pack, "job": job}).encode(), {"upsert": "true"})
+        st.success("Saved with this pack.")
 
 
 def edit_pack(row, profile, data):

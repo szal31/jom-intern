@@ -15,6 +15,9 @@ def fake_llm(prompt: str) -> str:
     if prompt.startswith("List what this job posting asks"):
         return json.dumps({"requirements": [{"requirement": "Power BI", "must": True, "evidence": ["S1"]},
                                             {"requirement": "Tableau", "must": False, "evidence": []}]})
+    if prompt.startswith("Answer these internship application"):
+        questions = json.loads(prompt.split("QUESTIONS:\n", 1)[1].split("\n\nPROFILE:", 1)[0])
+        return json.dumps({"answers": [{"question": q, "answer": "I built a sales report in Power BI."} for q in questions]})
     if prompt.startswith("Rewrite this one"):
         return json.dumps({"paragraph": "I built a sales report in Power BI, and I would bring that care to this team."})
     job = json.loads(prompt.rsplit("JOB:\n", 1)[1])
