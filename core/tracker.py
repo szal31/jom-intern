@@ -37,6 +37,17 @@ def tracker_rows(packs: list[dict], today: date) -> list[dict]:
     return rows
 
 
+def to_do(rows: list[dict], today: date) -> list[str]:
+    """The tracker's Next column as sentences for the Home page, follow-ups first."""
+    lines = []
+    for row in sorted(rows, key=lambda r: r["next"] != "Follow up"):
+        if row["next"] == "Follow up":
+            lines.append(f"{row['company']}: follow up (applied {(today - row['applied']).days} days ago)")
+        elif row["next"]:
+            lines.append(f"{row['company']}: {row['next'][0].lower()}{row['next'][1:]}")
+    return lines
+
+
 def tracker_changes(packs: list[dict], rows: list[dict], today: date) -> dict[str, dict]:
     """{pack id: fields to save} for edited rows (rows are in the same order as packs). Marking a pack Applied fills in today's date."""
     changes = {}

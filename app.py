@@ -14,13 +14,13 @@ from core import db, remember
 from core.answers import answer_problems, draft_answers
 from core.checker import LETTER_MAX_WORDS, check_pack, lines_to_check
 from core.fit import check_fit, fit_summary
-from core.jobs import MAX_AGE_DAYS, by_region, load_jobs, recommend
+from core.jobs import MAX_AGE_DAYS, by_region, job_kind, load_jobs, recommend
 from core.llm import LLMError
 from core.pack import build_pack, rewrite_paragraph, trim_to_one_page
 from core.profile import empty_profile, extract_profile, merge_profile
 from core.render import letter_docx, letter_html, letter_pdf, resume_docx, resume_html, resume_pdf
 from core.resume_text import read_resume
-from core.tracker import FOLLOW_UP_DAYS, tracker_changes, tracker_rows, tracker_xlsx
+from core.tracker import FOLLOW_UP_DAYS, SENT, to_do, tracker_changes, tracker_rows, tracker_xlsx
 
 SECRETS = ["GEMINI_API_KEY", "SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_KEY", "ADMIN_EMAIL"]
 STATUSES = ["Ready", "Applied", "Interview", "Rejected", "Offer"]
@@ -150,9 +150,18 @@ def profile_steps(profile):
 def login_page():
     if state.pop("forget_cookie", False):
         remember.clear()
-    st.container(key="login").html('''<div class="jom-hero"><h1>Jom Intern!</h1>
-      <p>Turn your resume into a tailored resume and cover letter for each internship.</p></div>''')
-    log_in, sign_up, reset = st.container(key="loginforms").tabs(["Log in", "Sign up", "Forgot password"])
+    pitch, forms = st.container(key="loginpage").columns([1.15, 1], gap="large")
+    pitch.html('''<div class="jom-hero"><p class="jom-eyebrow">Internship pilot for Malaysian students</p><h1>Jom Intern!</h1>
+      <p>Turn your resume into a tailored resume and cover letter for each internship, in about a minute.</p></div>
+      <ol class="jom-how">
+        <li><b>Upload your resume once.</b> It becomes your profile: the only source of facts.</li>
+        <li><b>Pick an internship.</b> New ones from JobStreet and LinkedIn every week, or paste your own.</li>
+        <li><b>Get your pack.</b> A one-page resume and letter, every line checked against your profile.</li>
+      </ol>
+      <div class="jom-preview" aria-hidden="true"><div class="jom-preview-sheet"><i></i><i></i><i class="short"></i><i></i><i class="short"></i></div>
+        <span class="jom-preview-badge">Checked against your profile</span></div>
+      <p class="jom-trust">Free during the pilot · Only your own facts · Delete your data anytime</p>''')
+    log_in, sign_up, reset = forms.container(key="loginforms", border=True).tabs(["Log in", "Sign up", "Forgot password"])
     with log_in:
         with st.form("login"):
             email, password = st.text_input("Email"), st.text_input("Password", type="password")
@@ -226,6 +235,57 @@ def reset_password_form():
                 except Exception as error:
                     st.error(db.friendly_error(error))
     st.button("Use a different email", type="tertiary", on_click=lambda: state.pop("reset_email", None))
+
+
+def empty_state(icon, title, text, button, page, key):
+    """An invitation, not a blank page: what goes here and the next button to press."""
+    with st.container(border=True, key=f"empty{key}"):
+        st.markdown(f"### :material/{icon}: {title}")
+        st.write(text)
+        st.button(button, on_click=go_to, args=(page,), type="primary", key=f"emptybtn{key}")
+
+
+def home_page(profile):
+    name = ((profile.get("contact") or {}).get("name") or "").split(" ")[0]
+    packs, today = my_packs(), date.today()
+    rows = tracker_rows(packs, today)
+    jobs = recommend(job_list(), profile, today)
+    new_jobs = [j for j in jobs if (today - date.fromisoformat(j["date_found"])).days <= 7]
+    steps = [(f"Finish your profile: {step.lower()}", "My profile") for step, ok in profile_steps(profile) if not ok][:2]
+    steps += [(line, "Tracker") for line in to_do(rows, today)]
+    ready = sum(r["status"] == "Ready" for r in rows)
+    if not packs:
+        steps.append(("Make your first pack: pick an internship and get a tailored resume and letter", "Internships"))
+    elif ready:
+        steps.append((f"{ready} pack{'s' if ready > 1 else ''} ready to send: mark each one Applied once you've sent it", "Tracker"))
+    st.title(f"Hi {name}" if name else "Welcome back")
+    st.caption(f"{len(steps)} thing{'s' if len(steps) != 1 else ''} need{'s' if len(steps) == 1 else ''} you." if steps else "You're all caught up.")
+    cells = [(len(packs), "packs made"), (sum(r["status"] in SENT for r in rows), "applied"),
+             (sum(r["status"] == "Interview" for r in rows), "interviews"), (len(new_jobs), "new internships this week")]
+    st.html('<div class="jom-cells">' + "".join(f'<div class="jom-cell"><b>{n}</b><span>{label}</span></div>' for n, label in cells) + "</div>")
+    if steps:
+        st.subheader("Next steps")
+        with st.container(border=True, key="steps"):
+            for i, (text, page) in enumerate(steps[:6]):
+                left, right = st.columns([5, 1], vertical_alignment="center")
+                left.write(text)
+                right.button("Open", on_click=go_to, args=(page,), key=f"step{i}", width="stretch")
+    if new_jobs:
+        st.subheader("New this week")
+        columns = st.columns(3)
+        for column, job in zip(columns, new_jobs[:3]):
+            with column.container(border=True):
+                st.html(job_card_head(job))
+        st.button("See all internships", on_click=go_to, args=("Internships",), type="primary", key="home_all")
+
+
+def job_card_head(job, made=False):
+    """Initial tile, role, company and place, and tags: the top of an internship card."""
+    tags = [("MNC" if "MNC" in job.get("company_type", "") else "GLC" if "GLC" in job.get("company_type", "") else "", "blue"),
+            ("new" if (date.today() - date.fromisoformat(job["date_found"])).days <= 7 else "", "green"), ("pack made" if made else "", "grey")]
+    return (f'<div class="jom-card-head"><span class="jom-initial">{html.escape(job["company"][:1].upper())}</span><div>'
+            f'<p class="jom-card-role">{html.escape(job["role"])}</p><p class="jom-card-meta">{html.escape(job["company"])} · {html.escape(job["location"])}</p>'
+            + "".join(f'<span class="jom-tag jom-tag--{tone}">{text}</span>' for text, tone in tags if text) + "</div></div>")
 
 
 def consent_page(record):
@@ -498,34 +558,50 @@ def fit_box(profile, job, clicked):
 def internships_page(profile):
     st.title("Internships")
     if not (profile.get("contact") or {}).get("name"):
-        st.write("Fill in your profile first. Your resume and letters are written only from it.")
-        st.button("Go to My profile", on_click=go_to, args=("My profile",), type="primary")
+        empty_state("person", "Start with your profile", "Your resumes and letters are written only from your profile, so fill it in first. "
+                    "Uploading your current resume does most of it for you.", "Go to My profile", "My profile", "internships")
         return
     st.caption("Pick an internship and get a pack: a resume and cover letter written for that one job, only from your profile.")
     panel = st.container()  # filled last, so a pack made further down this page shows here straight away
     picks = recommend(job_list(), profile, date.today())
     made = {(p["company"], p["role"]) for p in my_packs()}
     if picks:
-        recommended, own = st.tabs(["Recommended", "Paste my own"], default="Recommended")
+        recommended, own = st.tabs([f"Recommended · {len(picks)}", "Paste my own"])
     else:
-        st.write("No recommended internships this week. Paste any job ad you find, from LinkedIn, JobStreet or a company site.")
+        empty_state("work", "New internships arrive every week", "None are listed right now. Paste any job ad you find, from LinkedIn, "
+                    "JobStreet or a company site, and you get a pack for it all the same.", "Go to Home", "Home", "nojobs")
         recommended, own = None, st.container()
-    grouped = [(name, job) for name, jobs in by_region(picks, (profile.get("window") or {}).get("locations", "")) for job in jobs]
-    for i, (name, job) in enumerate(grouped):
-        if i == 0 or grouped[i - 1][0] != name:  # a heading where each state's group starts
-            count = sum(n == name for n, _ in grouped)
-            recommended.subheader(f"{name} · {count} internship{'s' if count > 1 else ''}", divider="gray")
-        done = " · pack made" if (job["company"], job["role"]) in made else ""
-        with recommended, st.expander(f"**{job['company']}**: {job['role']} ({job['location']}){done}"):
-            st.write(job["posting_text"][:800])
-            if job["link"]:
-                st.link_button("Open posting", job["link"])
-            row = st.container(horizontal=True)
-            make = row.button("Make another pack" if done else "Make my pack", key=f"rec{i}", type="secondary" if done else "primary")
-            check = row.button("Check my fit", key=f"fit{i}")
-            fit_box(profile, job, check)
-            if make:
-                make_pack(profile, {k: job[k] for k in ("company", "role", "link", "posting_text")} | {"address": job["location"]})
+    if picks:
+        grouped = [(name, job) for name, jobs in by_region(picks, (profile.get("window") or {}).get("locations", "")) for job in jobs]
+        with recommended:
+            search = st.text_input("Search", placeholder="Search a company or role", label_visibility="collapsed", key="jobsearch")
+            states = [name for name, _ in by_region(picks, (profile.get("window") or {}).get("locations", ""))]
+            kinds = sorted({job_kind(j) for j in picks}, key=lambda k: (k == "Other", k))
+            state_pick = st.pills("State", states, key="jobstate", label_visibility="collapsed")
+            kind_pick = st.pills("Kind", kinds, key="jobkind", label_visibility="collapsed")
+        shown = [(i, name, job) for i, (name, job) in enumerate(grouped)
+                 if (not state_pick or name == state_pick) and (not kind_pick or job_kind(job) == kind_pick)
+                 and (not search or search.casefold() in f"{job['company']} {job['role']}".casefold())]
+        if not shown:
+            recommended.write("No internships match. Clear a filter or the search to see more.")
+        for name in dict.fromkeys(n for _, n, _ in shown):  # a heading per state, its cards in a two-column grid
+            group = [(i, job) for i, n, job in shown if n == name]
+            recommended.subheader(f"{name} · {len(group)} internship{'s' if len(group) > 1 else ''}", divider="gray")
+            columns = recommended.columns(2)
+            for slot, (i, job) in enumerate(group):
+                done = (job["company"], job["role"]) in made
+                with columns[slot % 2].container(border=True, key=f"jobcard{i}"):
+                    st.html(job_card_head(job, done))
+                    row = st.container(horizontal=True)
+                    make = row.button("Make another pack" if done else "Make my pack", key=f"rec{i}", type="secondary" if done else "primary")
+                    check = row.button("Check my fit", key=f"fit{i}")
+                    with st.expander("Read the posting"):
+                        st.write(job["posting_text"])
+                        if job["link"]:
+                            st.link_button("Open posting", job["link"])
+                    fit_box(profile, job, check)
+                    if make:
+                        make_pack(profile, {k: job[k] for k in ("company", "role", "link", "posting_text")} | {"address": job["location"]})
     with own:
         with st.form("own"):
             job = {"company": st.text_input("Company"), "role": st.text_input("Role (exact title)"), "link": st.text_input("Link (optional)"),
@@ -547,8 +623,9 @@ def packs_page(profile):
     st.title("My packs")
     packs = my_packs()
     if not packs:
-        st.write("No packs yet. Each internship you pick gets its own resume and cover letter.")
-        st.button("Find an internship", on_click=go_to, args=("Internships",), type="primary")
+        empty_state("folder_open", "Your packs will live here", "Each internship you pick gets its own resume and cover letter, "
+                    "checked against your profile. Make one and it appears here, ready to preview, edit and download.",
+                    "Find an internship", "Internships", "packs")
     for row in packs:
         flag = " (needs fixes)" if row.get("problems") else ""
         with st.expander(f"**{row['company']}**: {row['role']}{flag}"):
@@ -704,14 +781,18 @@ def tracker_page():
     st.title("Tracker")
     packs = my_packs()
     if not packs:
-        st.write("Every pack you make is listed here with its status, ready to download as a spreadsheet.")
-        st.button("Find an internship", on_click=go_to, args=("Internships",), type="primary", key="tracker_empty")
+        empty_state("table_chart", "Track every application in one place", "Each pack you make shows up here. Mark it Applied when you send it, "
+                    "add deadlines, and the app reminds you to follow up after 14 days.", "Find an internship", "Internships", "tracker")
         return
     today = date.today()
     rows = tracker_rows(packs, today)
     counts = {s: sum(r["status"] == s for r in rows) for s in STATUSES}
-    to_do = sum(bool(r["next"]) for r in rows)
-    st.caption(" · ".join([f"{n} {s.lower()}" for s, n in counts.items() if n] + ([f"{to_do} need you"] if to_do else [])))
+    need_you = sum(bool(r["next"]) for r in rows)
+    st.caption(f"{need_you} need{'s' if need_you == 1 else ''} you: see the Next column." if need_you else "Nothing needs you right now.")
+    biggest = max(counts.values()) or 1
+    st.html('<div class="jom-funnel">' + "".join(
+        f'<div class="jom-funnel-row"><span>{s}</span><div class="jom-funnel-track"><div class="jom-funnel-bar jom-funnel-bar--{s.lower()}" '
+        f'style="width:{max(4, round(100 * n / biggest)) if n else 0}%"></div></div><b>{n}</b></div>' for s, n in counts.items()) + "</div>")
     edited = st.data_editor(
         rows, key=f"tracker{state.get('tracker_v', 0)}", hide_index=True, width="stretch", disabled=["company", "role", "next", "link", "made"],
         column_config={
@@ -794,7 +875,7 @@ def admin_page():
             st.error(str(error))
 
 
-ICONS = {"My profile": "person", "Internships": "work", "My packs": "folder_open", "Tracker": "table_chart", "My account": "manage_accounts", "Admin": "admin_panel_settings"}
+ICONS = {"Home": "home", "My profile": "person", "Internships": "work", "My packs": "folder_open", "Tracker": "table_chart", "My account": "manage_accounts", "Admin": "admin_panel_settings"}
 
 
 def nav_changed():
@@ -817,7 +898,9 @@ def main():
     profile = record["data"] or empty_profile()
     if state.get("profile_user") != state.user.id:  # working copy for the profile page; other pages use what's saved
         state.profile, state.profile_version, state.profile_user = json.loads(json.dumps(profile)), 0, state.user.id
-    pages = ["My profile", "Internships", "My packs", "Tracker", "My account"] + (["Admin"] if is_admin(state.user.email) else [])
+    pages = ["Home", "My profile", "Internships", "My packs", "Tracker", "My account"] + (["Admin"] if is_admin(state.user.email) else [])
+    if "page" not in state:  # first page after logging in: a new student sets up their profile; everyone else starts at Home
+        state.page = "My profile" if needs_setup(state.profile) else "Home"
     try:  # the refresh token rotates; keep the browser's copy current so a reload logs straight back in
         token = db.session_token(state.db)
     except Exception:
@@ -850,6 +933,8 @@ def main():
                 state.profile_saved_note = True
             state.goto = state.pop("next_page")
             st.rerun()
+    elif page == "Home":
+        home_page(profile)
     elif page == "Internships":
         internships_page(profile)
     elif page == "My packs":

@@ -36,6 +36,11 @@ Plus Jakarta Sans (Google Fonts) for everything; weights 400, 600 and 700. Sente
 - Tabs: grey track; the selected tab is an accent-soft pill with accent text.
 - Status pills: tinted per stage (applied, interview, offer), grey for rejected.
 - Pack preview sheets stay white paper in both modes, like a document viewer.
+- Login: two columns (pitch with three numbered steps, a small resume-preview drawing and a trust line; the sign-in card on a faint accent wash). Stacks on phones.
+- Home: greeting, four figure tiles on accent-soft, a "Next steps" card with one Open button per row, three "New this week" cards.
+- Internship cards: a 40px accent-soft initial tile, bold role, muted company and place, small tags (MNC/GLC blue, new green, pack made grey). Two per row, grouped under state headings; a pill search box and filter pills above.
+- Empty pages: a dashed soft card with an icon heading, one sentence and one primary button. Never a blank page.
+- Tracker: one bar per stage, coloured like the status pills, above the table.
 
 ## Rules
 - Touch targets at least 44px.

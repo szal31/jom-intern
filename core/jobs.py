@@ -46,6 +46,23 @@ def by_region(jobs: list[dict], preferred: str) -> list[tuple[str, list[dict]]]:
     return sorted(groups.items(), key=lambda item: (item[0] not in wanted, wanted.index(item[0]) if item[0] in wanted else 0, -len(item[1])))
 
 
+KINDS = [  # the role title decides first; the posting only when the title says nothing (e.g. just "Intern")
+    ("Finance and actuarial", ("actuar", "pricing", "finance", "fp&a", "audit", "assurance", "account")),
+    ("Supply chain", ("supply chain", "logistic", "procure", "purchas", "sourcing", "warehouse", "planner", "scm")),
+    ("Data and analytics", ("data", "analytic", "analyst", "business intelligence", "(bi)", "insight")),
+    ("Business and operations", ("operation", "strategy", "consult", "project", "process", "business", "transformation")),
+]
+
+
+def job_kind(job: dict) -> str:
+    for text in (job.get("role", ""), (job.get("posting_text") or "")[:600]):
+        lowered = text.lower()
+        for name, words in KINDS:
+            if any(w in lowered for w in words):
+                return name
+    return "Other"
+
+
 def recommend(jobs: list[dict], profile: dict, today: date) -> list[dict]:
     """Every job found in the last 30 days, biggest companies first. No location filter: students can apply anywhere."""
     cutoff = today - timedelta(days=MAX_AGE_DAYS)

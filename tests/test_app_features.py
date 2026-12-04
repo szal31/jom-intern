@@ -36,7 +36,7 @@ def html_of(app):
 def test_remembered_session_logs_straight_back_in(monkeypatch):
     app, _ = start(monkeypatch, profile=dict(PROFILE, setup_done=True), cookie="remembered-token")
     assert not app.exception
-    assert app.title[0].value == "My profile"
+    assert app.title[0].value.startswith("Hi ")  # returning students land on Home
 
 
 def test_stale_cookie_shows_the_login_page_and_clears_it(monkeypatch):
@@ -76,7 +76,7 @@ def test_nav_is_at_the_top_not_in_a_sidebar(monkeypatch):
     app, _ = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
     log_in(app)
     assert not app.sidebar.radio
-    assert app.radio(key="page").value == "My profile"
+    assert app.radio(key="page").value == "Home"
     assert any(b.label == "Log out" for b in app.button)
 
 
@@ -124,7 +124,7 @@ def test_recommended_tab_shows_when_there_are_jobs(monkeypatch):
     monkeypatch.setattr("core.db.load_job_list", lambda _db: [job])
     log_in(app)
     app.radio(key="page").set_value("Internships").run(timeout=30)
-    assert [t.label for t in app.tabs] == ["Recommended", "Paste my own"]
+    assert [t.label for t in app.tabs] == ["Recommended · 1", "Paste my own"]
     assert "Kuala Lumpur · 1 internship" in [h.value for h in app.subheader]
 
 
@@ -146,6 +146,7 @@ def test_repeat_signup_says_the_email_was_already_sent(monkeypatch):
 def test_unsaved_profile_edits_are_saved_when_leaving_the_page(monkeypatch):
     app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
     log_in(app)
+    app.radio(key="page").set_value("My profile").run(timeout=30)
     by_label(app.text_input, "Phone").input("019-999 0000")
     app.radio(key="page").set_value("Internships").run(timeout=30)
     assert not app.exception
@@ -190,7 +191,7 @@ def test_forgot_password_with_an_emailed_code_logs_the_student_in(monkeypatch):
     by_label(app.text_input, "Code from the email").input("123456")
     by_label(app.button, "Set new password").click().run(timeout=30)
     assert not app.exception
-    assert app.title[0].value == "My profile"
+    assert app.title[0].value.startswith("Hi ")
 
 
 def test_unconfirmed_email_offers_to_resend(monkeypatch):
@@ -238,3 +239,27 @@ def test_answers_tab_drafts_why_this_company_and_why_you(monkeypatch):
     labels = [t.label for t in app.text_area]
     assert "Why do you want to work at Acme Malaysia?" in labels and "Why are you a good fit for this role?" in labels
     assert "What do you hope to learn?" in labels
+
+
+def test_home_shows_figures_and_next_steps(monkeypatch):
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    log_in(app)
+    assert app.title[0].value == "Hi Jane"
+    page = html_of(app)
+    assert "packs made" in page and "new internships this week" in page
+    assert any("Make your first pack" in m.value for m in app.markdown)
+    by_label(app.button, "Open").click().run(timeout=30)
+    assert not app.exception
+
+
+def test_internship_search_narrows_the_cards(monkeypatch):
+    app, _ = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    jobs = [{"company": c, "role": r, "link": "", "location": "Kuala Lumpur", "posting_text": "SQL.", "date_found": __import__("datetime").date.today().isoformat(), "company_type": "1 MNC"}
+            for c, r in [("Acme", "Data Intern"), ("Beta", "Logistics Intern")]]
+    monkeypatch.setattr("core.db.load_job_list", lambda _db: jobs)
+    log_in(app)
+    app.radio(key="page").set_value("Internships").run(timeout=30)
+    assert "Kuala Lumpur · 2 internships" in [h.value for h in app.subheader]
+    app.text_input(key="jobsearch").input("beta").run(timeout=30)
+    assert not app.exception
+    assert "Kuala Lumpur · 1 internship" in [h.value for h in app.subheader]
