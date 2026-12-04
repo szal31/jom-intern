@@ -325,7 +325,13 @@ def apply_changes(changes):
 
 def upload_box(profile, then_step=None):
     with st.container(key="uploadbox"):
-        upload = st.file_uploader("Upload your current resume (PDF or Word) to fill this in", type=["pdf", "docx"])
+        upload = st.file_uploader("Upload your resume or your LinkedIn profile (PDF or Word) to fill this in", type=["pdf", "docx"])
+        with st.expander(":material/badge: Got a LinkedIn profile? Use it instead of a resume"):
+            st.markdown("LinkedIn can save your whole profile as a PDF: experience, education, skills and certifications.\n"
+                        "1. On a computer, open your LinkedIn profile (the LinkedIn phone app can't do this).\n"
+                        "2. Under your name, click **Resources** (on some layouts **More**), then **Save to PDF**.\n"
+                        "3. Upload the downloaded PDF above and press **Read my resume**.")
+            st.caption("Your LinkedIn PDF is read the same way as a resume: nothing is fetched from LinkedIn, and only what's in the file is used.")
         st.caption("Reading a resume replaces the sections it contains. Your stories, internship window and any field the resume leaves out are kept.")
         read = upload and st.button("Read my resume", type="primary" if then_step is not None else "secondary")
     if read:

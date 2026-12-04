@@ -107,7 +107,13 @@ def extract_profile(resume_text: str, llm=None) -> dict:
         "Extract this resume into JSON with exactly these keys and shapes:\n"
         f"{json.dumps(SHAPE)}\n"
         "Copy wording and numbers exactly as written. Leave a field empty or a list empty when the resume "
-        "doesn't say it. Never add anything that isn't in the resume. Leave 'stories' and 'window' empty.\n\n"
+        "doesn't say it. Never add anything that isn't in the resume. Leave 'stories' and 'window' empty.\n"
+        "The text may be a LinkedIn profile saved as PDF. Then: the Summary or About section is the summary; under Experience, each "
+        "role's title is 'Job title, Company' and its dates are the date range without the duration in brackets (e.g. 'Jan 2025 - Present'); "
+        "its description lines become bullets; 'Top Skills' and 'Skills' become one skills line 'Skills: a, b, c'; 'Certifications' "
+        "becomes a skills line 'Certifications: a, b' and 'Honors-Awards' a skills line 'Awards: a, b'; ignore 'Page 1 of 3' footers. "
+        "The contact column's 'www.linkedin.com/in/...' address is the linkedin field: it is often split over two or three lines "
+        "in that narrow column, so join the pieces up to '(LinkedIn)' and drop that label.\n\n"
         f"RESUME:\n{resume_text}"
     )
     extracted = ask_json(prompt, llm=llm, schema=_schema(SHAPE))
