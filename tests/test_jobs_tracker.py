@@ -31,6 +31,16 @@ def test_old_jobs_are_hidden_but_every_location_is_shown():
     assert [j["company"] for j in picks] == ["Acme", "Far Co", "Home Co"]  # students can apply anywhere
 
 
+def test_jobs_are_grouped_by_state_with_preferred_first():
+    from core.jobs import by_region, region
+    assert [region(p) for p in ("Kuala Lumpur City Centre, Kuala Lumpur", "Petaling Jaya, Selangor", "Bayan Lepas, Penang",
+                                "Penang", "Johor Bahru", "Remote", "Cyberjaya", "Kuching, Sarawak", "")] == \
+        ["Kuala Lumpur", "Selangor", "Penang", "Penang", "Johor", "Remote", "Selangor", "Sarawak", "Other"]
+    jobs = [{"location": loc} for loc in ("Petaling Jaya, Selangor", "Shah Alam, Selangor", "Kuala Lumpur", "Penang")]
+    assert [r for r, _ in by_region(jobs, "")] == ["Selangor", "Kuala Lumpur", "Penang"]  # biggest group first
+    assert [r for r, _ in by_region(jobs, "Penang , KL")] == ["Penang", "Kuala Lumpur", "Selangor"]  # then preferred first
+
+
 def test_no_location_preference_keeps_everything_recent():
     jobs = load_jobs(csv("Acme,Data Intern,https://a,Penang,text,2026-11-01,2 Large local"))
     assert len(recommend(jobs, {"window": {}}, today=date(2026, 11, 12))) == 1

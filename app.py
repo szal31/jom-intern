@@ -14,7 +14,7 @@ from core import db, remember
 from core.answers import answer_problems, draft_answers
 from core.checker import LETTER_MAX_WORDS, check_pack, lines_to_check
 from core.fit import check_fit, fit_summary
-from core.jobs import MAX_AGE_DAYS, load_jobs, recommend
+from core.jobs import MAX_AGE_DAYS, by_region, load_jobs, recommend
 from core.llm import LLMError
 from core.pack import build_pack, rewrite_paragraph, trim_to_one_page
 from core.profile import empty_profile, extract_profile, merge_profile
@@ -331,7 +331,7 @@ def window_fields(profile, v):
         "start": as_text(start),
         "end": as_text(end),
         "weeks": left.text_input("Length in weeks (e.g. 14 to 16)", window.get("weeks", ""), key=f"ww{v}"),
-        "locations": right.text_input("Preferred locations (optional, e.g. Kuala Lumpur, Selangor)", window.get("locations", ""), key=f"wl{v}"),
+        "locations": right.text_input("Preferred locations, shown first (optional, e.g. Kuala Lumpur, Selangor)", window.get("locations", ""), key=f"wl{v}"),
     }
 
 
@@ -510,7 +510,11 @@ def internships_page(profile):
     else:
         st.write("No recommended internships this week. Paste any job ad you find, from LinkedIn, JobStreet or a company site.")
         recommended, own = None, st.container()
-    for i, job in enumerate(picks):
+    grouped = [(name, job) for name, jobs in by_region(picks, (profile.get("window") or {}).get("locations", "")) for job in jobs]
+    for i, (name, job) in enumerate(grouped):
+        if i == 0 or grouped[i - 1][0] != name:  # a heading where each state's group starts
+            count = sum(n == name for n, _ in grouped)
+            recommended.subheader(f"{name} · {count} internship{'s' if count > 1 else ''}", divider="gray")
         done = " · pack made" if (job["company"], job["role"]) in made else ""
         with recommended, st.expander(f"**{job['company']}**: {job['role']} ({job['location']}){done}"):
             st.write(job["posting_text"][:800])

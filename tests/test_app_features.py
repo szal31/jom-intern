@@ -125,6 +125,7 @@ def test_recommended_tab_shows_when_there_are_jobs(monkeypatch):
     log_in(app)
     app.radio(key="page").set_value("Internships").run(timeout=30)
     assert [t.label for t in app.tabs] == ["Recommended", "Paste my own"]
+    assert "Kuala Lumpur · 1 internship" in [h.value for h in app.subheader]
 
 
 def test_repeat_signup_says_the_email_was_already_sent(monkeypatch):
