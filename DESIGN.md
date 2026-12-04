@@ -32,6 +32,14 @@ Plus Jakarta Sans (Google Fonts) for everything; weights 400, 600 and 700. Sente
 - Fields: 12px.
 - Borders: 1px hairline. Shadows: none, except focus.
 
+## Structure
+- Nav: Home, Internships, Applications, Profile (plus Admin for Sanad). My account and the language switch live in the menu under the student's name.
+- One job, one place: Internship cards open a job page (summary, Check my fit, the pack, the ad). Each pack opens a full pack page (status, downloads, Review with a tick-list of lines to check, Real PDF, Edit, Answers).
+- One lime button per screen: lists use quiet "View details" / "Review" buttons; the lime action lives on the job or pack page.
+- Phones: the nav becomes a bottom tab bar, icon over label.
+- New students: upload, check details, make a first pack. Stories and the rest come later from Home's next steps.
+- Interface text goes through `t()`; Malay lives in `assets/ms.json`. New text needs a Malay entry, or it shows in English.
+
 ## Components
 - Primary button: lime fill, forest label. At most one per view.
 - Secondary button: transparent, accent-ink hairline and label.

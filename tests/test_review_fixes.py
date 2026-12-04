@@ -98,8 +98,8 @@ def test_my_packs_downloads_nothing_until_asked(monkeypatch):
     store["packs"] = [{"id": "p0", "company": "Acme", "role": "Intern", "status": "Ready", "notes": "", "created_at": "2026-11-12", "files": {"resume.pdf": "u1/p0/resume.pdf"}}]
     store["files"]["u1/p0/resume.pdf"] = b"%PDF"
     monkeypatch.setattr(db, "download", lambda _db, path: calls.append(path) or store["files"][path])
-    app.radio(key="page").set_value("My packs").run(timeout=30)
-    assert calls == []
+    app.radio(key="page").set_value("Applications").run(timeout=30)
+    assert calls == []  # the list fetches no files; a pack's own page does
 
 
 def test_admin_email_match_ignores_case(monkeypatch):
@@ -127,4 +127,6 @@ def test_clean_pack_from_paste_form_does_not_crash(monkeypatch):
     by_label(app.text_area, "Paste the job description").input("SQL reporting.")
     [b for b in app.button if b.label == "Make my pack"][-1].click().run(timeout=60)
     assert not app.exception
-    assert any(b.label == "Open My packs" for b in app.button)
+    app.button(key="open_fresh").click().run(timeout=30)  # "Review pack" opens the new pack's own page
+    assert not app.exception
+    assert app.title[0].value == "Data Analyst Intern"

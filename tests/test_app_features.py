@@ -83,16 +83,16 @@ def test_nav_is_at_the_top_not_in_a_sidebar(monkeypatch):
 def test_guided_setup_walks_the_steps(monkeypatch):
     app, store = start(monkeypatch, profile=empty_profile())
     log_in(app)
-    assert "Step 1 of 4" in app.get("progress")[0].proto.text
+    assert "Step 1 of 3" in app.get("progress")[0].proto.text
     by_label(app.button, "Next").click().run(timeout=30)
-    assert "Step 2 of 4" in app.get("progress")[0].proto.text
+    assert "Step 2 of 3" in app.get("progress")[0].proto.text
     by_label(app.text_input, "Name").input("Jane Tan")
     by_label(app.button, "Next").click().run(timeout=30)
     assert store["profiles"]["u1"]["data"]["contact"]["name"] == "Jane Tan"
-    by_label(app.button, "Next").click().run(timeout=30)
-    by_label(app.button, "Finish").click().run(timeout=30)
+    assert "Step 3 of 3: Make your first pack" in app.get("progress")[0].proto.text
+    by_label(app.button, "Skip for now").click().run(timeout=30)
     assert store["profiles"]["u1"]["data"]["setup_done"] is True
-    assert app.title[0].value == "My profile"
+    assert app.title[0].value == "Profile"
 
 
 def test_making_a_pack_shows_progress_then_preview_and_rewrite(monkeypatch):
@@ -107,8 +107,8 @@ def test_making_a_pack_shows_progress_then_preview_and_rewrite(monkeypatch):
     assert not app.exception
     assert app.status[0].label in ("Your pack is ready", "Saved, with things to fix")
 
-    app.radio(key="page").set_value("My packs").run(timeout=30)
-    app.toggle(key="openp0").set_value(True).run(timeout=30)
+    app.radio(key="page").set_value("Applications").run(timeout=30)
+    app.button(key="reviewp0").click().run(timeout=30)
     assert not app.exception
     assert html_of(app).count("jom-sheet") >= 2
     assert "Your resume fits on one page." in app.success[0].value and "of 450 words" in app.success[0].value
@@ -146,7 +146,7 @@ def test_repeat_signup_says_the_email_was_already_sent(monkeypatch):
 def test_unsaved_profile_edits_are_saved_when_leaving_the_page(monkeypatch):
     app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
     log_in(app)
-    app.radio(key="page").set_value("My profile").run(timeout=30)
+    app.radio(key="page").set_value("Profile").run(timeout=30)
     by_label(app.text_input, "Phone").input("019-999 0000")
     app.radio(key="page").set_value("Internships").run(timeout=30)
     assert not app.exception
@@ -231,8 +231,8 @@ def test_answers_tab_drafts_why_this_company_and_why_you(monkeypatch):
     by_label(app.text_input, "Role (exact title)").input("Data Analyst Intern")
     by_label(app.text_area, "Paste the job description").input("SQL reporting.")
     [b for b in app.button if b.label == "Make my pack"][-1].click().run(timeout=60)
-    app.radio(key="page").set_value("My packs").run(timeout=30)
-    app.toggle(key="openp0").set_value(True).run(timeout=30)
+    app.radio(key="page").set_value("Applications").run(timeout=30)
+    app.button(key="reviewp0").click().run(timeout=30)
     by_label(app.text_input, "Another question from the form (optional)").input("What do you hope to learn?")
     by_label(app.button, "Draft my answers").click().run(timeout=30)
     assert not app.exception
@@ -281,5 +281,55 @@ def test_internship_card_shows_logo_summary_and_tidy_lists(monkeypatch):
     page = html_of(app)
     assert "favicons?domain=allianz.com.my" in page and "Price group insurance quotes." in page and "On-site" in page
     assert "jom-initial" in page  # Beta has no domain: the initial tile stays
-    text = " ".join(m.value for m in app.markdown)
-    assert "Prepare quotes" in text and "**Duties:**" in text  # Beta's ad, tidied
+    assert not [b for b in app.button if b.label == "Make my pack" and not b.form_id]  # the list stays quiet: packs are made on the job page
+    app.button(key="view0").click().run(timeout=30)  # Allianz's own page
+    assert not app.exception
+    assert "Prepare quotes" in " ".join(m.value for m in app.markdown) and any(b.label == "Make my pack" for b in app.button)
+    app.button(key="jobback").click().run(timeout=30)
+    app.button(key="view1").click().run(timeout=30)  # Beta: no summary, so its ad is tidied into paragraphs
+    assert "**Duties:**" in " ".join(m.value for m in app.markdown)
+
+
+def test_setup_ends_with_a_first_pack_and_opens_it(monkeypatch):
+    import datetime
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=False, stories=[]))
+    jobs = [{"company": "Acme", "role": "Data Intern", "link": "https://a", "location": "Kuala Lumpur", "posting_text": "SQL.",
+             "date_found": datetime.date.today().isoformat(), "company_type": "1 MNC"}]
+    monkeypatch.setattr("core.db.load_job_list", lambda _db: jobs)
+    log_in(app)
+    assert app.title[0].value == "Set up your profile"
+    by_label(app.button, "Next").click().run(timeout=30)
+    by_label(app.button, "Next").click().run(timeout=30)
+    by_label(app.button, "Make my first pack").click().run(timeout=60)
+    assert not app.exception
+    assert len(store["packs"]) == 1 and store["profiles"]["u1"]["data"]["setup_done"] is True
+    assert app.title[0].value == "Data Intern"  # straight into reviewing the new pack
+
+
+def test_review_checklist_counts_ticked_lines(monkeypatch):
+    app, store = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    log_in(app)
+    app.radio(key="page").set_value("Internships").run(timeout=30)
+    by_label(app.text_input, "Company").input("Acme Malaysia")
+    by_label(app.text_input, "Role (exact title)").input("Data Analyst Intern")
+    by_label(app.text_area, "Paste the job description").input("SQL reporting.")
+    [b for b in app.button if b.label == "Make my pack"][-1].click().run(timeout=60)
+    app.button(key="open_fresh").click().run(timeout=30)
+    boxes = [c for c in app.checkbox if c.key and c.key.startswith("chkp0")]
+    assert boxes, "the review tab lists the lines to check"
+    for box in boxes:
+        box.check()
+    app.run(timeout=30)
+    assert any("All checked" in s.value for s in app.success)
+
+
+def test_the_interface_switches_to_bahasa_melayu(monkeypatch):
+    app, _ = start(monkeypatch, profile=dict(PROFILE, setup_done=True))
+    app.session_state["language"] = "Bahasa Melayu"
+    app.run(timeout=30)
+    assert any(t.label == "Log masuk" for t in app.tabs)  # the login page follows the choice
+    log_in(app)
+    assert not app.exception
+    assert app.title[0].value == "Hai Jane"
+    labels = app.radio(key="page").options  # shown with their formatted (translated) labels
+    assert any("Latihan Industri" in label for label in labels) and any("Permohonan" in label for label in labels)

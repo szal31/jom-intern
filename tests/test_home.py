@@ -22,3 +22,16 @@ def test_to_do_lists_follow_ups_and_deadlines_with_the_company():
              {"id": "b", "company": "Beta", "role": "Intern", "status": "Ready", "deadline": "2026-12-23", "created_at": "2026-12-10"},
              {"id": "c", "company": "Gamma", "role": "Intern", "status": "Ready", "created_at": "2026-12-10"}]
     assert to_do(tracker_rows(packs, TODAY), TODAY) == ["Acme: follow up (applied 19 days ago)", "Beta: apply within 3 days"]
+
+
+def test_admin_funnel_counts_each_student_once_per_step(monkeypatch):
+    from types import SimpleNamespace
+    from core import db
+    monkeypatch.setenv("ADMIN_EMAIL", "boss@example.com")
+    data = {"profiles": [{"user_id": "a", "data": {"contact": {"name": "A"}, "education": [1], "projects": [1]}},
+                         {"user_id": "b", "data": {"contact": {"name": "B"}}}, {"user_id": "boss", "data": {"contact": {"name": "Boss"}, "education": [1], "projects": [1]}}],
+            "packs": [{"user_id": "a", "status": "Interview"}, {"user_id": "a", "status": "Ready"}, {"user_id": "b", "status": "Ready"}, {"user_id": "boss", "status": "Offer"}]}
+    table = lambda name: SimpleNamespace(select=lambda cols: SimpleNamespace(execute=lambda: SimpleNamespace(data=data[name])))
+    accounts = [{"id": "a", "email": "a@x.com"}, {"id": "b", "email": "b@x.com"}, {"id": "c", "email": "c@x.com"}, {"id": "boss", "email": "Boss@example.com"}]
+    assert db.admin_funnel(SimpleNamespace(table=table), accounts) == [
+        ("Signed up", 3), ("Profile filled", 1), ("Made a pack", 2), ("Marked one Applied", 1), ("Got an interview or offer", 1)]

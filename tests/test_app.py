@@ -30,7 +30,7 @@ def test_full_flow_with_fakes(monkeypatch):
     by_label(app.button, "Continue").click().run(timeout=30)
     assert app.title[0].value == "Set up your profile"
     by_label(app.button, "Skip setup").click().run(timeout=30)
-    assert app.title[0].value == "My profile"
+    assert app.title[0].value == "Profile"
 
     by_label(app.text_input, "Name").input("Test Student")
     by_label(app.date_input, "Start date").set_value(date(2027, 3, 15))
@@ -48,7 +48,9 @@ def test_full_flow_with_fakes(monkeypatch):
     assert len(store["packs"]) == 1
     assert store["files"]["u1/p0/resume.pdf"].startswith(b"%PDF")
 
-    app.radio(key="page").set_value("Tracker").run(timeout=30)
+    app.radio(key="page").set_value("Applications").run(timeout=30)
+    assert not app.exception
+    app.button(key="reviewp0").click().run(timeout=30)  # the pack's own page has its downloads
     assert not app.exception
     assert app.get("download_button")
 

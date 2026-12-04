@@ -163,6 +163,21 @@ def admin_stats(admin) -> dict:
     return {"usage": usage, "events": events}
 
 
+def admin_funnel(admin, accounts: list[dict]) -> list[tuple[str, int]]:
+    """How many students reached each step, from data the app already keeps (no tracking script).
+    Counts only: profile contents are read here to see what's filled, never shown."""
+    students = {a["id"] for a in accounts if a["email"].casefold() != os.environ.get("ADMIN_EMAIL", "").casefold()}
+    profiles = {r["user_id"]: r["data"] or {} for r in admin.table("profiles").select("user_id, data").execute().data}
+    packs = admin.table("packs").select("user_id, status").execute().data
+    filled = {u for u in students if (profiles.get(u, {}).get("contact") or {}).get("name") and profiles.get(u, {}).get("education")
+              and (profiles.get(u, {}).get("experience") or profiles.get(u, {}).get("projects"))}
+    made = {p["user_id"] for p in packs if p["user_id"] in students}
+    applied = {p["user_id"] for p in packs if p["user_id"] in students and p["status"] in ("Applied", "Interview", "Rejected", "Offer")}
+    heard = {p["user_id"] for p in packs if p["user_id"] in students and p["status"] in ("Interview", "Offer")}
+    return [("Signed up", len(students)), ("Profile filled", len(filled)), ("Made a pack", len(made)),
+            ("Marked one Applied", len(applied)), ("Got an interview or offer", len(heard))]
+
+
 def admin_accounts(admin) -> list[dict]:
     return [{"id": u.id, "email": u.email, "created_at": str(u.created_at)[:10]} for u in admin.auth.admin.list_users()]
 
@@ -175,7 +190,7 @@ def load_job_list(db) -> list[dict]:
     return db.table("jobs").select("*").execute().data
 
 
-def _job_key(job: dict) -> str:
+def job_key(job: dict) -> str:
     return job.get("link") or f"{job.get('company', '').strip().casefold()}|{job.get('role', '').strip().casefold()}"
 
 
@@ -184,10 +199,10 @@ def add_jobs(admin, rows: list[dict], max_age_days: int, enrich=None) -> tuple[i
     the students' window. New rows go in before anything is deleted, so a failed upload never empties the list.
     `enrich(row) -> row` runs on new rows only (it adds the card summary). Returns (added, removed)."""
     existing = admin.table("jobs").select("id, company, role, link, date_found").execute().data
-    seen, new = {_job_key(j) for j in existing}, []
+    seen, new = {job_key(j) for j in existing}, []
     for row in rows:
-        if _job_key(row) not in seen:
-            seen.add(_job_key(row))
+        if job_key(row) not in seen:
+            seen.add(job_key(row))
             new.append(row)
     if enrich:
         new = [enrich(row) for row in new]
