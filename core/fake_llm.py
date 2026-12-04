@@ -10,7 +10,7 @@ def fake_llm(prompt: str) -> str:
             "projects": [{"title": "Sales Dashboard", "dates": "2026", "tools": "Power BI", "bullets": ["Built a sales report in Power BI"]}],
             "skills": ["Analytics: Power BI, Excel"],
         })
-    if prompt.startswith("Check every resume bullet"):
+    if prompt.startswith("Check the resume summary"):
         return json.dumps({"untraceable": []})
     if prompt.startswith("List what this job posting asks"):
         return json.dumps({"requirements": [{"requirement": "Power BI", "must": True, "evidence": ["S1"]},
@@ -23,7 +23,8 @@ def fake_llm(prompt: str) -> str:
     job = json.loads(prompt.rsplit("JOB:\n", 1)[1])
     return json.dumps({
         "resume": {"summary": "Mathematics student who builds clear reports.", "skills": ["Analytics: Power BI, Excel"], "experience": [],
-                   "projects": [{"title": "Sales Dashboard", "dates": "2026", "bullets": ["Built a sales report in Power BI"]}], "leadership": []},
+                   "projects": [{"title": "Sales Dashboard", "dates": "2026", "bullets": [{"text": "Built a sales report in Power BI", "sources": ["P1.1"]}]}],
+                   "leadership": []},
         "letter": [f"I am applying for the {job['role']} position at {job['company']}.", "I built a sales report in Power BI.",
                    "I work well in a team.", f"I would like to learn at {job['company']}.", "Thank you for considering my application."],
     })

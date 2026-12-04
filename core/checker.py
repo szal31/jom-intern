@@ -37,8 +37,17 @@ def _numbers(text: str):
     return plain, percent
 
 
+def _text_of(value) -> str:
+    """Every string in a value, one per line: unlike JSON, quote marks stay as typed, so titles with quotes still match."""
+    if isinstance(value, dict):
+        return "\n".join(_text_of(v) for v in value.values())
+    if isinstance(value, list):
+        return "\n".join(_text_of(v) for v in value)
+    return str(value) if value is not None else ""
+
+
 def _facts(profile: dict) -> str:
-    return json.dumps({k: v for k, v in profile.items() if k != "contact"}, ensure_ascii=False)
+    return _text_of({k: v for k, v in profile.items() if k != "contact"})
 
 
 def _parse_day(text: str):
