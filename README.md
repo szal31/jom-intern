@@ -9,7 +9,8 @@ A Streamlit app that turns a student's resume into a tailored, checked resume an
 
 ## Setup
 1. **Supabase:** create a free project. In the SQL editor, run `supabase/schema.sql`. Under Authentication, keep email sign-up on and keep "Confirm email" on, so nobody can sign up with someone else's address. Sign up first yourself with the `ADMIN_EMAIL` address before sharing the link: the admin page is shown to whoever owns that confirmed address. The cap is 11 accounts: you plus 10 students.
-   Under Authentication > Emails > **Reset Password**, put the code in the email so "Forgot password" works (Streamlit can't read Supabase's reset link): add a line such as `<p>Your Jom Intern! code: <b>{{ .Token }}</b></p>`.
+   Supabase only lets you edit email templates with your own sender: under Authentication > Emails > SMTP, connect one (Gmail with an App password works: host `smtp.gmail.com`, port 465). This also lifts the default limit of a few emails an hour.
+   Then under Authentication > Emails > **Reset Password**, put the code in the email so "Forgot password" works (Streamlit can't read Supabase's reset link): add a line such as `<p>Your Jom Intern! code: <b>{{ .Token }}</b></p>`.
    If you ran an older schema.sql, add the new column: `alter table public.packs add column problems jsonb default '[]';`
 2. **Gemini:** create an API key in Google AI Studio.
 3. **Secrets:** create `.streamlit/secrets.toml` (never commit it):
