@@ -20,7 +20,7 @@ def test_missing_column_is_named():
         load_jobs(b"company,role\nAcme,Intern\n")
 
 
-def test_old_jobs_and_other_locations_are_hidden():
+def test_old_jobs_are_hidden_but_every_location_is_shown():
     jobs = load_jobs(csv(
         "Acme,Data Intern,https://a,Kuala Lumpur,text,2026-11-01,1 MNC",
         "Old Co,Data Intern,https://b,Kuala Lumpur,text,2026-09-01,1 MNC",
@@ -28,7 +28,7 @@ def test_old_jobs_and_other_locations_are_hidden():
         "Home Co,Data Intern,https://d,Remote,text,2026-11-01,3 Smaller",
     ))
     picks = recommend(jobs, {"window": {"locations": "Kuala Lumpur"}}, today=date(2026, 11, 12))
-    assert [j["company"] for j in picks] == ["Acme", "Home Co"]
+    assert [j["company"] for j in picks] == ["Acme", "Far Co", "Home Co"]  # students can apply anywhere
 
 
 def test_no_location_preference_keeps_everything_recent():

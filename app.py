@@ -331,7 +331,7 @@ def window_fields(profile, v):
         "start": as_text(start),
         "end": as_text(end),
         "weeks": left.text_input("Length in weeks (e.g. 14 to 16)", window.get("weeks", ""), key=f"ww{v}"),
-        "locations": right.text_input("Locations, comma separated (e.g. Kuala Lumpur, Selangor)", window.get("locations", ""), key=f"wl{v}"),
+        "locations": right.text_input("Preferred locations (optional, e.g. Kuala Lumpur, Selangor)", window.get("locations", ""), key=f"wl{v}"),
     }
 
 
@@ -508,7 +508,7 @@ def internships_page(profile):
     if picks:
         recommended, own = st.tabs(["Recommended", "Paste my own"], default="Recommended")
     else:
-        st.write("No recommended internships for your locations this week. Paste any job ad you find, from LinkedIn, JobStreet or a company site.")
+        st.write("No recommended internships this week. Paste any job ad you find, from LinkedIn, JobStreet or a company site.")
         recommended, own = None, st.container()
     for i, job in enumerate(picks):
         done = " · pack made" if (job["company"], job["role"]) in made else ""

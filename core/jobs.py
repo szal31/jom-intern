@@ -16,7 +16,7 @@ def load_jobs(csv_bytes: bytes) -> list[dict]:
 
 
 def recommend(jobs: list[dict], profile: dict, today: date) -> list[dict]:
-    wanted = [p.strip().lower() for p in ((profile.get("window") or {}).get("locations") or "").split(",") if p.strip()]
+    """Every job found in the last 30 days, biggest companies first. No location filter: students can apply anywhere."""
     cutoff = today - timedelta(days=MAX_AGE_DAYS)
     picks = []
     for job in jobs:
@@ -24,9 +24,6 @@ def recommend(jobs: list[dict], profile: dict, today: date) -> list[dict]:
             if date.fromisoformat(job["date_found"]) < cutoff:
                 continue
         except ValueError:
-            continue
-        place = job["location"].lower()
-        if wanted and "remote" not in place and not any(w in place for w in wanted):
             continue
         picks.append(job)
     return sorted(picks, key=lambda j: j["company_type"] or "9")
