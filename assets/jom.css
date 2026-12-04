@@ -1,24 +1,21 @@
-/* Jom Intern! · neutral light and dark, glass controls, a sliding liquid-glass pill in the nav and tabs.
-   Every tint is derived from --ink (the active theme's text colour), so one stylesheet serves both modes.
+/* Jom Intern! · cobalt and white, flat, pill-shaped (see DESIGN.md). Fonts and the primary colour come from .streamlit/config.toml.
+   Neutral tints derive from --ink (the active theme's text colour), so one stylesheet serves light and dark.
    shortcut: selectors use Streamlit data-testid, data-selected and react-aria classes, which can change between Streamlit releases; recheck after upgrading.
    shortcut: relative colour syntax needs Chrome 119+, Safari 18+ or Firefox 128+; older browsers fall back to Streamlit's own colours. */
 
 /* The syntax string is "color" in angle brackets, written as CSS escapes: Streamlit's HTML sanitiser drops a style block containing a literal angle bracket. */
-@property --ink { syntax: "\3c color\3e"; inherits: true; initial-value: #1d1d1f; }
+@property --ink { syntax: "\3c color\3e"; inherits: true; initial-value: #292a2e; }
 
 .stApp {
-  --ink: currentColor;                                   /* computed here: #1D1D1F in light, #F5F5F7 in dark */
-  --paper: oklch(from var(--ink) calc(1 - clamp(0, (l - 0.5) * 100, 1) * 0.93) 0 0);
-  --raised: oklch(from var(--ink) calc(1 - clamp(0, (l - 0.5) * 100, 1) * 0.66) 0 0);
+  --ink: currentColor;                                   /* computed here: #292A2E in light, #F1F2F4 in dark */
+  --paper: oklch(from var(--ink) calc(1 - clamp(0, (l - 0.5) * 100, 1) * 0.86) 0 0);
   --muted: color-mix(in oklab, var(--ink) 62%, var(--paper));
   --hair: color-mix(in oklab, var(--ink) 12%, transparent);
-  --glass: color-mix(in oklab, var(--raised) 68%, transparent);
-  --glass-hover: color-mix(in oklab, var(--raised) 86%, transparent);
-  --specular: oklch(from var(--ink) 1 0 0 / calc(0.7 - clamp(0, (l - 0.5) * 100, 1) * 0.56));
-  --shade: oklch(from var(--ink) 0 0 0 / calc(0.07 + clamp(0, (l - 0.5) * 100, 1) * 0.38));
-  --focus: #0A84FF;
-  --c-applied: #0A84FF; --c-interview: #FF9F0A; --c-offer: #30D158;
-  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --soft: color-mix(in oklab, var(--ink) 5%, transparent);
+  --accent: #1868DB;
+  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --accent-ink: color-mix(in oklab, var(--accent) 72%, var(--ink));   /* deeper blue on light, lighter blue on dark */
+  --c-applied: #1868DB; --c-interview: #964AC0; --c-offer: #1E8E3E;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --row: 2.75rem; /* 44px: the smallest comfortable touch target */
 }
@@ -29,138 +26,116 @@ html, body { overflow-x: clip; }
 h1, h2, h3 { letter-spacing: -0.025em; overflow-wrap: break-word; min-width: 0; }
 h1 { font-size: clamp(2.25rem, 4.5vw, 3rem) !important; letter-spacing: -0.035em; }
 
-/* Glass buttons */
-[data-testid^="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"] {
-  background: var(--glass) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid var(--hair) !important;
-  color: var(--ink) !important;
-  box-shadow: inset 0 1px 0 var(--specular), 0 1px 2px var(--shade), 0 8px 20px -10px var(--shade);
-}
-[data-testid^="stBaseButton-secondary"]:hover, [data-testid="stBaseButton-secondaryFormSubmit"]:hover { background: var(--glass-hover) !important; }
-/* --ink stays the keyword currentcolor, so the button keeps the page's text colour (its fill) and only the label turns to paper */
-[data-testid^="stBaseButton-primary"] {
-  color: inherit !important; background: currentColor !important; border: 1px solid currentColor !important;
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.22), 0 1px 2px var(--shade), 0 10px 24px -12px var(--shade);
-}
-[data-testid^="stBaseButton-primary"] p { color: var(--paper) !important; font-weight: 600; }
-[data-testid^="stBaseButton-secondary"] p { color: inherit !important; font-weight: 600; }
+/* Buttons: primary is the theme's accent fill; secondary is an accent outline */
 [data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-secondary"] {
-  min-height: 2.5rem; padding-inline: 1.125rem;
-  transition: background-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), scale 350ms var(--spring);
+  min-height: 2.5rem; padding-inline: 1.25rem; box-shadow: none !important;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
-[data-testid^="stBaseButton-primary"]:active, [data-testid^="stBaseButton-secondary"]:active { scale: 0.96; }
+[data-testid^="stBaseButton-primary"] p, [data-testid^="stBaseButton-secondary"] p { font-weight: 600; }
+[data-testid^="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"] {
+  background: transparent !important; border: 1px solid color-mix(in oklab, var(--accent-ink) 55%, transparent) !important; color: var(--accent-ink) !important;
+}
+[data-testid^="stBaseButton-secondary"]:hover, [data-testid="stBaseButton-secondaryFormSubmit"]:hover { background: var(--accent-soft) !important; border-color: var(--accent-ink) !important; }
+[data-testid^="stBaseButton-secondary"] p { color: inherit !important; }
 
 /* Page frame: one centred column; the sign-in form narrower */
 [data-testid="stMainBlockContainer"] { max-width: 64rem; padding-top: 2rem; }
+@media (max-width: 40rem) { [data-testid="stMainBlockContainer"] { padding-top: 4.5rem !important; } }  /* clear Streamlit's 60px top bar on phones */
 .st-key-login, .st-key-loginforms { max-width: 32rem; margin-inline: auto; width: 100%; }
 .st-key-topbar { margin-bottom: 0.25rem; }
-.jom-brand { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.025em; }
+.jom-brand { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.025em; color: var(--accent-ink); }
 .st-key-setupnav { align-items: center; gap: 0.75rem; }
 
-/* Top nav: a glass track, one pill slides to the selected page (horizontal, so it works on phones) */
+/* Top nav: a grey track; one solid accent pill slides to the selected page (horizontal, so it works on phones) */
 .st-key-nav [role="radiogroup"] {
   --n: 5;
   display: grid !important; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 !important; width: 100%;
   position: relative; isolation: isolate; padding: 0.25rem; border-radius: 999px;
-  border: 1px solid var(--hair); background: color-mix(in oklab, var(--ink) 5%, transparent);
+  border: 1px solid var(--hair); background: var(--soft);
 }
 .st-key-nav [role="radiogroup"]:has(> div:nth-child(6)) { --n: 6; }
 .st-key-nav [role="radiogroup"] > div { position: relative; z-index: 1; min-width: 0; }
 .st-key-nav [data-testid="stRadioOption"] { min-height: var(--row); width: 100%; padding: 0 0.5rem; display: flex; align-items: center; justify-content: center; border-radius: 999px; cursor: pointer; }
 .st-key-nav [data-testid="stRadioOption"] > div > div:not([data-testid="stMarkdownContainer"]) { display: none; }
-.st-key-nav [data-testid="stRadioOption"] p { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-key-nav [data-testid="stRadioOption"] p { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 200ms var(--ease-out); }
+.st-key-nav [role="radiogroup"] > div[data-selected="true"] p { color: #FFFFFF !important; }
 .st-key-nav [role="radiogroup"]::before {
   content: ""; position: absolute; z-index: 0; top: 0.25rem; bottom: 0.25rem; left: 0.25rem;
-  width: calc((100% - 0.5rem) / var(--n)); border-radius: 999px;
-  background: var(--glass-hover);
-  -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid var(--hair);
-  box-shadow: inset 0 1px 0 var(--specular), inset 0 -1px 0 var(--hair), 0 2px 6px var(--shade), 0 10px 24px -12px var(--shade);
-  transition: translate 520ms var(--spring);
-  animation: 520ms var(--ease-out) both;
+  width: calc((100% - 0.5rem) / var(--n)); border-radius: 999px; background: var(--accent);
+  transition: translate 360ms var(--ease-out);
 }
-.st-key-nav [role="radiogroup"]:has(> div:nth-child(1)[data-selected="true"])::before { translate: 0 0; animation-name: jom-liquid-1; }
-.st-key-nav [role="radiogroup"]:has(> div:nth-child(2)[data-selected="true"])::before { translate: 100% 0; animation-name: jom-liquid-2; }
-.st-key-nav [role="radiogroup"]:has(> div:nth-child(3)[data-selected="true"])::before { translate: 200% 0; animation-name: jom-liquid-3; }
-.st-key-nav [role="radiogroup"]:has(> div:nth-child(4)[data-selected="true"])::before { translate: 300% 0; animation-name: jom-liquid-4; }
-.st-key-nav [role="radiogroup"]:has(> div:nth-child(5)[data-selected="true"])::before { translate: 400% 0; animation-name: jom-liquid-5; }
-.st-key-nav [role="radiogroup"]:has(> div:nth-child(6)[data-selected="true"])::before { translate: 500% 0; animation-name: jom-liquid-6; }
-/* One keyframe set under six names, so the stretch replays on every move */
-@keyframes jom-liquid-1 { 0%, 100% { scale: 1 1; } 30% { scale: 1.2 0.9; } 62% { scale: 0.96 1.04; } }
-@keyframes jom-liquid-2 { 0%, 100% { scale: 1 1; } 30% { scale: 1.2 0.9; } 62% { scale: 0.96 1.04; } }
-@keyframes jom-liquid-3 { 0%, 100% { scale: 1 1; } 30% { scale: 1.2 0.9; } 62% { scale: 0.96 1.04; } }
-@keyframes jom-liquid-4 { 0%, 100% { scale: 1 1; } 30% { scale: 1.2 0.9; } 62% { scale: 0.96 1.04; } }
-@keyframes jom-liquid-5 { 0%, 100% { scale: 1 1; } 30% { scale: 1.2 0.9; } 62% { scale: 0.96 1.04; } }
-@keyframes jom-liquid-6 { 0%, 100% { scale: 1 1; } 30% { scale: 1.2 0.9; } 62% { scale: 0.96 1.04; } }
+.st-key-nav [role="radiogroup"]:has(> div:nth-child(2)[data-selected="true"])::before { translate: 100% 0; }
+.st-key-nav [role="radiogroup"]:has(> div:nth-child(3)[data-selected="true"])::before { translate: 200% 0; }
+.st-key-nav [role="radiogroup"]:has(> div:nth-child(4)[data-selected="true"])::before { translate: 300% 0; }
+.st-key-nav [role="radiogroup"]:has(> div:nth-child(5)[data-selected="true"])::before { translate: 400% 0; }
+.st-key-nav [role="radiogroup"]:has(> div:nth-child(6)[data-selected="true"])::before { translate: 500% 0; }
 /* Phones: icons only, the page name stays as the radio's accessible label */
 @media (max-width: 40rem) {
   .st-key-nav [data-testid="stRadioOption"] p { font-size: 0 !important; }
   .st-key-nav [data-testid="stRadioOption"] p span[role="img"] { font-size: 1.375rem !important; }
 }
 
-/* Tabs: a glass track with the same pill behind the selected tab */
+/* Tabs: a grey track; the selected tab is a soft accent pill with accent text */
 [data-testid="stTabs"] [role="tablist"] {
   display: inline-flex; gap: 0.25rem; padding: 0.25rem; border-radius: 999px; border: 1px solid var(--hair);
-  background: color-mix(in oklab, var(--ink) 5%, transparent); width: fit-content; max-width: 100%;
+  background: var(--soft); width: fit-content; max-width: 100%;
 }
 [data-testid="stTab"] { position: relative; isolation: isolate; border-radius: 999px; padding: 0.375rem 1rem !important; min-height: 2.25rem; }
 [data-testid="stTab"] p { font-weight: 600; position: relative; z-index: 1; }
+[data-testid="stTab"][aria-selected="true"] p { color: var(--accent-ink) !important; }
 [data-testid="stTab"] .react-aria-SelectionIndicator {
   position: absolute; inset: 0; z-index: 0; height: auto !important; border-radius: 999px;
-  background: var(--glass-hover) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid var(--hair);
-  box-shadow: inset 0 1px 0 var(--specular), 0 2px 6px var(--shade), 0 8px 20px -10px var(--shade);
-  transition: translate 480ms var(--spring), width 480ms var(--spring);
-  animation: jom-pop 480ms var(--spring);
+  background: var(--accent-soft) !important; border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
+  transition: translate 320ms var(--ease-out), width 320ms var(--ease-out);
 }
-@keyframes jom-pop { 0% { scale: 0.86 0.7; opacity: 0.4; } 55% { scale: 1.06 1.04; opacity: 1; } 100% { scale: 1 1; } }
 
-/* Fields and boxes: soft radius, hairline edges */
-[data-testid="stExpander"] details { border-radius: 18px !important; border: 1px solid var(--hair) !important; background: color-mix(in oklab, var(--raised) 40%, transparent); box-shadow: 0 1px 2px var(--shade); }
-[data-testid="stForm"], .st-key-uploadbox { border-radius: 20px !important; border: 1px solid var(--hair) !important; padding: 1.25rem; box-shadow: 0 1px 2px var(--shade), 0 12px 32px -18px var(--shade); }
+/* Group headings inside tabs (e.g. states on Internships): a label, not a page title */
+[data-testid="stTabs"] h3 { font-size: 1.125rem !important; font-weight: 700; padding-top: 0.75rem; }
+
+/* Cards, forms, expanders: rounded, hairline, flat */
+[data-testid="stExpander"] details { border-radius: 20px !important; border: 1px solid var(--hair) !important; background: transparent; }
+[data-testid="stExpander"] summary:hover { color: var(--accent-ink); }
+[data-testid="stForm"], .st-key-uploadbox { border-radius: 20px !important; border: 1px solid var(--hair) !important; padding: 1.25rem; }
+.st-key-fresh { border-radius: 20px !important; border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent) !important; background: var(--accent-soft); }
 [data-testid="stProgressBarTrack"], [data-testid="stProgressBarTrack"] > div { border-radius: 999px !important; }
 
 /* Login masthead and figures */
 .jom-hero { padding: 0.5rem 0 1.5rem; }
 .jom-hero h1 { margin: 0 0 0.5rem; padding: 0; font-size: clamp(2.75rem, 7vw, 4rem) !important; font-weight: 700; letter-spacing: -0.045em; line-height: 1.02; }
-.jom-hero p { margin: 0; font-size: 1.25rem; line-height: 1.4; color: var(--muted); max-width: 32ch; }
+.jom-hero h1::first-letter { color: var(--accent-ink); }
+.jom-hero p { margin: 0; font-size: 1.25rem; line-height: 1.45; color: var(--muted); max-width: 32ch; }
 .jom-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 0 0 1.75rem; }
-.jom-cell { padding: 1rem 1.125rem; border-radius: 18px; border: 1px solid var(--hair); background: var(--glass); box-shadow: inset 0 1px 0 var(--specular), 0 1px 2px var(--shade); min-width: 0; }
-.jom-cell b { display: block; font-size: 1.875rem; font-weight: 650; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.jom-cell { padding: 1rem 1.125rem; border-radius: 20px; background: var(--accent-soft); min-width: 0; }
+.jom-cell b { display: block; font-size: 1.875rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--accent-ink); }
 .jom-cell span { display: block; margin-top: 0.25rem; font-size: 0.9375rem; color: var(--muted); }
 @media (max-width: 40rem) { .jom-cells { grid-template-columns: minmax(0, 1fr); } }
 
 /* Status: a tinted pill per stage, text mixed toward the ink so it reads in both modes */
 .jom-status { display: inline-block; padding: 0.125rem 0.75rem; border-radius: 999px; font-weight: 600; font-size: 0.875rem; border: 1px solid var(--hair); }
-.jom-status--applied { background: color-mix(in oklab, var(--c-applied) 16%, transparent); color: color-mix(in oklab, var(--c-applied) 50%, var(--ink)); border-color: color-mix(in oklab, var(--c-applied) 35%, transparent); }
-.jom-status--interview { background: color-mix(in oklab, var(--c-interview) 18%, transparent); color: color-mix(in oklab, var(--c-interview) 50%, var(--ink)); border-color: color-mix(in oklab, var(--c-interview) 40%, transparent); }
-.jom-status--offer { background: color-mix(in oklab, var(--c-offer) 18%, transparent); color: color-mix(in oklab, var(--c-offer) 50%, var(--ink)); border-color: color-mix(in oklab, var(--c-offer) 40%, transparent); }
-.jom-status--rejected { background: color-mix(in oklab, var(--ink) 8%, transparent); color: var(--muted); }
+.jom-status--applied { background: color-mix(in oklab, var(--c-applied) 14%, transparent); color: color-mix(in oklab, var(--c-applied) 72%, var(--ink)); border-color: transparent; }
+.jom-status--interview { background: color-mix(in oklab, var(--c-interview) 14%, transparent); color: color-mix(in oklab, var(--c-interview) 72%, var(--ink)); border-color: transparent; }
+.jom-status--offer { background: color-mix(in oklab, var(--c-offer) 14%, transparent); color: color-mix(in oklab, var(--c-offer) 72%, var(--ink)); border-color: transparent; }
+.jom-status--rejected { background: var(--soft); color: var(--muted); border-color: transparent; }
 .jom-status--ready { background: transparent; color: var(--ink); }
 .jom-meta { color: var(--muted); font-size: 0.9375rem; margin-left: 0.5rem; }
 
 /* Focus appears instantly */
-a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, [role="tab"]:focus-visible, [data-testid="stRadioOption"]:has(input:focus-visible), summary:focus-visible { outline: 3px solid var(--focus) !important; outline-offset: 2px; transition: none !important; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, [role="tab"]:focus-visible, [data-testid="stRadioOption"]:has(input:focus-visible), summary:focus-visible { outline: 3px solid var(--accent) !important; outline-offset: 2px; transition: none !important; }
 
 /* Pack preview: paper in both modes, like a document viewer */
-.jom-sheet { background: #FFFFFF; color: #1D1D1F; border: 1px solid var(--hair); border-radius: 8px; padding: 1.25rem 1.375rem; font-size: 0.75rem; line-height: 1.45; box-shadow: 0 1px 2px var(--shade), 0 18px 40px -22px var(--shade); }
+.jom-sheet { background: #FFFFFF; color: #292A2E; border: 1px solid var(--hair); border-radius: 8px; padding: 1.25rem 1.375rem; font-size: 0.75rem; line-height: 1.45; }
 .jom-sheet h4 { margin: 0 0 0.125rem; padding: 0; text-align: center; font-size: 1rem; letter-spacing: 0; color: inherit; }
-.jom-sheet h5 { margin: 0.75rem 0 0.25rem; padding: 0 0 0.125rem; font-size: 0.75rem; letter-spacing: 0.02em; border-bottom: 1px solid #1D1D1F; color: inherit; }
+.jom-sheet h5 { margin: 0.75rem 0 0.25rem; padding: 0 0 0.125rem; font-size: 0.75rem; letter-spacing: 0.02em; border-bottom: 1px solid #292A2E; color: inherit; }
 .jom-sheet p { margin: 0 0 0.25rem; }
-.jom-sheet-contact { text-align: center; color: #48484A; }
+.jom-sheet-contact { text-align: center; color: #4B4E55; }
 .jom-sheet-entry { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.375rem !important; }
-.jom-sheet-entry span { color: #48484A; white-space: nowrap; }
+.jom-sheet-entry span { color: #4B4E55; white-space: nowrap; }
 .jom-sheet-bullet { padding-left: 0.75rem; text-indent: -0.625rem; }
 .jom-sheet-bullet::before { content: "\2022\00a0 "; }
 .jom-sheet-gap { height: 0.375rem; }
 .jom-sheet-letter { font-size: 0.8125rem; }
 .jom-sheet mark { background: #FFE58A; color: inherit; border-radius: 3px; padding: 0 0.125em; }
 
-@media (prefers-reduced-transparency: reduce) {
-  [data-testid^="stBaseButton-secondary"], .st-key-nav [role="radiogroup"]::before, [data-testid="stTab"] .react-aria-SelectionIndicator, .jom-cell { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--raised) !important; }
-}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }

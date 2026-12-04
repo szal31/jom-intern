@@ -1,5 +1,5 @@
-# Neutral light and dark themes, Apple-style system type. Visitors switch in the app menu; the default follows the device setting.
-# Glass controls and the sliding nav pill live in assets/jom.css.
+# Cobalt and white, Plus Jakarta Sans: see DESIGN.md. Visitors switch light and dark in the app menu; the default follows the device setting.
+# Pills, nav and status colours live in assets/jom.css.
 
 [browser]
 gatherUsageStats = false
@@ -8,9 +8,9 @@ gatherUsageStats = false
 toolbarMode = "viewer"
 
 [theme]
-font = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif"
-headingFont = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif"
-headingFontWeights = [650, 650, 600, 600, 600, 600]
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"
+headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"
+headingFontWeights = [700, 700, 600, 600, 600, 600]
 codeFont = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
 baseFontSize = 16
 baseRadius = "12px"
@@ -18,35 +18,35 @@ buttonRadius = "full"
 showWidgetBorder = true
 
 [theme.light]
-primaryColor = "#1D1D1F"
+primaryColor = "#1868DB"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F5F5F7"
-textColor = "#1D1D1F"
-linkColor = "#0066CC"
-borderColor = "#8E8E93"
-blueColor = "#0066CC"
+secondaryBackgroundColor = "#F0F1F2"
+textColor = "#292A2E"
+linkColor = "#1868DB"
+borderColor = "#B8BCC4"
+blueColor = "#1868DB"
 greenColor = "#1E7F3C"
 orangeColor = "#B25000"
 redColor = "#D70015"
-dataframeHeaderBackgroundColor = "#F5F5F7"
+dataframeHeaderBackgroundColor = "#F0F1F2"
 
 [theme.light.sidebar]
-backgroundColor = "#F5F5F7"
+backgroundColor = "#F0F1F2"
 secondaryBackgroundColor = "#FFFFFF"
 
 [theme.dark]
-primaryColor = "#F5F5F7"
-backgroundColor = "#111113"
-secondaryBackgroundColor = "#1C1C1E"
-textColor = "#F5F5F7"
-linkColor = "#2997FF"
-borderColor = "#7C7C80"
-blueColor = "#2997FF"
+primaryColor = "#4D8CED"
+backgroundColor = "#1F1F21"
+secondaryBackgroundColor = "#2B2C2F"
+textColor = "#F1F2F4"
+linkColor = "#4D8CED"
+borderColor = "#5A5D63"
+blueColor = "#4D8CED"
 greenColor = "#30D158"
 orangeColor = "#FF9F0A"
 redColor = "#FF453A"
-dataframeHeaderBackgroundColor = "#1C1C1E"
+dataframeHeaderBackgroundColor = "#2B2C2F"
 
 [theme.dark.sidebar]
-backgroundColor = "#1C1C1E"
-secondaryBackgroundColor = "#2C2C2E"
+backgroundColor = "#2B2C2F"
+secondaryBackgroundColor = "#1F1F21"
