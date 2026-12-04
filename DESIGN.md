@@ -1,24 +1,27 @@
 # Jom Intern! design
 
-The one design for the app (chosen December 2026). Change this file first if the look should change, then `assets/jom.css` and `.streamlit/config.toml` to match. Direction adapted from Loom's DESIGN.md in VoltAgent/awesome-design-md: white paper, one confident cobalt blue, pillowy rounded surfaces. No Loom logo, name or font.
+The one design for the app (chosen December 2026). Change this file first if the look should change, then `assets/jom.css` and `.streamlit/config.toml` to match. Colours adapted from Wise's DESIGN.md in VoltAgent/awesome-design-md: bright lime on white, deep forest ink, soft sage neutrals. Shapes from the earlier Loom-based version. No Wise logo, name or font.
 
 ## Feel
-Friendly and trustworthy: a tool students and employers both see. Flat surfaces, no glass, no gradients, no glow. One blue does the work; everything else is ink, grey and white.
+Fresh, friendly and confident. Flat surfaces, no glass, no gradients, no glow. Lime marks the one thing to do next; forest and near-black carry the text; neutrals are sage-tinted, never cool grey.
 
 ## Colour
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| accent | #1868DB | #4D8CED | Primary buttons, selected nav and tab, links, focus |
-| accent-soft | accent at 12% | accent at 12% | Tags, selected tab, the new-pack panel |
-| ink | #292A2E | #F1F2F4 | Text |
-| paper | #FFFFFF | #1F1F21 | Page |
-| surface-soft | #F0F1F2 | #2B2C2F | Secondary surfaces |
+| accent (lime) | #9FE870 | #9FE870 | Fills only: primary buttons, the selected nav pill, the preview badge |
+| on-accent (forest) | #163300 | #163300 | Text and icons on lime. Never white on lime: it can't be read |
+| accent-ink | forest, about #163300 | lime, about #9FE870 | Accent-coloured text: tags, selected tab, figures, focus ring |
+| accent-soft | lime at 30% | lime at 30% | Tags, selected tab, figure tiles, the new-pack panel |
+| ink | #0E0F0C | #E8EBE6 | Text |
+| paper | #FFFFFF | #121410 | Page |
+| surface-soft | #E8EBE6 | #1D211B | Secondary surfaces (sage, not grey) |
 | hairline | ink at 12% | ink at 12% | Borders |
-| applied | #1868DB | | Status pill |
-| interview | #964AC0 | | Status pill |
-| offer | #1E8E3E | | Status pill |
+| Streamlit primary | #163300 | #9FE870 | Checkboxes, progress bars, links |
+| applied | #2F6FB0 | | Status pill and bar |
+| interview | #C79100 | | Status pill and bar |
+| offer | #2EAD4B | | Status pill and bar |
 
-Text on a tint mixes the tint's colour toward the ink, so it reads in both modes. Never put blue text on blue fill.
+Text on a tint mixes the tint's colour toward the ink, so it reads in both modes.
 
 ## Type
 Plus Jakarta Sans (Google Fonts) for everything; weights 400, 600 and 700. Sentence case. Headings tracked tight (-0.025em), the login title tighter.
@@ -30,9 +33,9 @@ Plus Jakarta Sans (Google Fonts) for everything; weights 400, 600 and 700. Sente
 - Borders: 1px hairline. Shadows: none, except focus.
 
 ## Components
-- Primary button: accent fill, white label. At most one per view.
-- Secondary button: transparent, accent hairline, accent label.
-- Top nav: grey track; the selected page is a solid accent pill with a white label, which slides between pages.
+- Primary button: lime fill, forest label. At most one per view.
+- Secondary button: transparent, accent-ink hairline and label.
+- Top nav: soft track; the selected page is a solid lime pill with a forest label, which slides between pages.
 - Tabs: grey track; the selected tab is an accent-soft pill with accent text.
 - Status pills: tinted per stage (applied, interview, offer), grey for rejected.
 - Pack preview sheets stay white paper in both modes, like a document viewer.

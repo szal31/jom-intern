@@ -1,5 +1,5 @@
-# Cobalt and white, Plus Jakarta Sans: see DESIGN.md. Visitors switch light and dark in the app menu; the default follows the device setting.
-# Pills, nav and status colours live in assets/jom.css.
+# Lime and forest on soft sage, Plus Jakarta Sans: see DESIGN.md. Visitors switch light and dark in the app menu; the default follows the device setting.
+# Lime button fills, pills, nav and status colours live in assets/jom.css (Streamlit's primary colour here is forest in light mode, so checkboxes and links stay readable).
 
 [browser]
 gatherUsageStats = false
@@ -18,35 +18,35 @@ buttonRadius = "full"
 showWidgetBorder = true
 
 [theme.light]
-primaryColor = "#1868DB"
+primaryColor = "#163300"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F0F1F2"
-textColor = "#292A2E"
-linkColor = "#1868DB"
-borderColor = "#B8BCC4"
-blueColor = "#1868DB"
-greenColor = "#1E7F3C"
+secondaryBackgroundColor = "#E8EBE6"
+textColor = "#0E0F0C"
+linkColor = "#163300"
+borderColor = "#B9C0B3"
+blueColor = "#2F6FB0"
+greenColor = "#2EAD4B"
 orangeColor = "#B25000"
-redColor = "#D70015"
-dataframeHeaderBackgroundColor = "#F0F1F2"
+redColor = "#C8102E"
+dataframeHeaderBackgroundColor = "#E8EBE6"
 
 [theme.light.sidebar]
-backgroundColor = "#F0F1F2"
+backgroundColor = "#E8EBE6"
 secondaryBackgroundColor = "#FFFFFF"
 
 [theme.dark]
-primaryColor = "#4D8CED"
-backgroundColor = "#1F1F21"
-secondaryBackgroundColor = "#2B2C2F"
-textColor = "#F1F2F4"
-linkColor = "#4D8CED"
-borderColor = "#5A5D63"
-blueColor = "#4D8CED"
-greenColor = "#30D158"
+primaryColor = "#9FE870"
+backgroundColor = "#121410"
+secondaryBackgroundColor = "#1D211B"
+textColor = "#E8EBE6"
+linkColor = "#9FE870"
+borderColor = "#4A5046"
+blueColor = "#6FA8E0"
+greenColor = "#9FE870"
 orangeColor = "#FF9F0A"
-redColor = "#FF453A"
-dataframeHeaderBackgroundColor = "#2B2C2F"
+redColor = "#FF6B6B"
+dataframeHeaderBackgroundColor = "#1D211B"
 
 [theme.dark.sidebar]
-backgroundColor = "#2B2C2F"
-secondaryBackgroundColor = "#1F1F21"
+backgroundColor = "#1D211B"
+secondaryBackgroundColor = "#121410"

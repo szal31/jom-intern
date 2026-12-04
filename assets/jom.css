@@ -1,21 +1,23 @@
-/* Jom Intern! · cobalt and white, flat, pill-shaped (see DESIGN.md). Fonts and the primary colour come from .streamlit/config.toml.
+/* Jom Intern! · lime and forest on soft sage, flat, pill-shaped (see DESIGN.md). Fonts and Streamlit's own colours come from .streamlit/config.toml.
    Neutral tints derive from --ink (the active theme's text colour), so one stylesheet serves light and dark.
    shortcut: selectors use Streamlit data-testid, data-selected and react-aria classes, which can change between Streamlit releases; recheck after upgrading.
    shortcut: relative colour syntax needs Chrome 119+, Safari 18+ or Firefox 128+; older browsers fall back to Streamlit's own colours. */
 
 /* The syntax string is "color" in angle brackets, written as CSS escapes: Streamlit's HTML sanitiser drops a style block containing a literal angle bracket. */
-@property --ink { syntax: "\3c color\3e"; inherits: true; initial-value: #292a2e; }
+@property --ink { syntax: "\3c color\3e"; inherits: true; initial-value: #0e0f0c; }
 
 .stApp {
-  --ink: currentColor;                                   /* computed here: #292A2E in light, #F1F2F4 in dark */
-  --paper: oklch(from var(--ink) calc(1 - clamp(0, (l - 0.5) * 100, 1) * 0.86) 0 0);
+  --ink: currentColor;                                   /* computed here: #0E0F0C in light, #E8EBE6 in dark */
+  --paper: oklch(from var(--ink) calc(1 - clamp(0, (l - 0.5) * 100, 1) * 0.88) 0 0);
   --muted: color-mix(in oklab, var(--ink) 62%, var(--paper));
   --hair: color-mix(in oklab, var(--ink) 12%, transparent);
   --soft: color-mix(in oklab, var(--ink) 5%, transparent);
-  --accent: #1868DB;
-  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
-  --accent-ink: color-mix(in oklab, var(--accent) 72%, var(--ink));   /* deeper blue on light, lighter blue on dark */
-  --c-applied: #1868DB; --c-interview: #964AC0; --c-offer: #1E8E3E;
+  --accent: #9FE870;                                     /* lime: fills only, always with forest text on it */
+  --on-accent: #163300;
+  --accent-soft: oklch(from var(--ink) 0.86 0.17 134 / calc(0.3 - clamp(0, (l - 0.5) * 100, 1) * 0.17));  /* lime at 30% on light, 13% on dark (stronger turns olive) */
+  /* Accent text: forest (#163300-ish) on light pages, lime on dark ones; "l" is the ink's lightness, so this flips with the theme */
+  --accent-ink: oklch(from var(--ink) calc(0.32 + clamp(0, (l - 0.5) * 100, 1) * 0.54) calc(0.09 + clamp(0, (l - 0.5) * 100, 1) * 0.08) 134);
+  --c-applied: #2F6FB0; --c-interview: #C79100; --c-offer: #2EAD4B;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --row: 2.75rem; /* 44px: the smallest comfortable touch target */
 }
@@ -26,11 +28,14 @@ html, body { overflow-x: clip; }
 h1, h2, h3 { letter-spacing: -0.025em; overflow-wrap: break-word; min-width: 0; }
 h1 { font-size: clamp(2.25rem, 4.5vw, 3rem) !important; letter-spacing: -0.035em; }
 
-/* Buttons: primary is the theme's accent fill; secondary is an accent outline */
+/* Buttons: primary is a lime fill with forest text; secondary is an accent outline */
 [data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-secondary"] {
   min-height: 2.5rem; padding-inline: 1.25rem; box-shadow: none !important;
   transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
+[data-testid^="stBaseButton-primary"] { background: var(--accent) !important; border: 1px solid var(--accent) !important; color: var(--on-accent) !important; }
+[data-testid^="stBaseButton-primary"]:hover { background: #8BDB58 !important; border-color: #8BDB58 !important; }
+[data-testid^="stBaseButton-primary"] p { color: var(--on-accent) !important; }
 [data-testid^="stBaseButton-primary"] p, [data-testid^="stBaseButton-secondary"] p { font-weight: 600; }
 [data-testid^="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"] {
   background: transparent !important; border: 1px solid color-mix(in oklab, var(--accent-ink) 55%, transparent) !important; color: var(--accent-ink) !important;
@@ -54,7 +59,7 @@ h1 { font-size: clamp(2.25rem, 4.5vw, 3rem) !important; letter-spacing: -0.035em
 .jom-preview-sheet i { display: block; height: 0.5rem; border-radius: 999px; background: #E1E3E6; }
 .jom-preview-sheet i:first-child { width: 45%; height: 0.75rem; background: #292A2E; margin: 0 auto 0.25rem; }
 .jom-preview-sheet i.short { width: 70%; }
-.jom-preview-badge { position: absolute; right: -0.25rem; bottom: -0.625rem; padding: 0.375rem 0.875rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; background: var(--accent); color: #FFFFFF; }
+.jom-preview-badge { position: absolute; right: -0.25rem; bottom: -0.625rem; padding: 0.375rem 0.875rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; background: var(--accent); color: var(--on-accent); }
 .jom-preview-badge::before { content: "\2713\00a0 "; }
 .jom-trust { margin: 0; font-size: 0.875rem; color: var(--muted); }
 .st-key-topbar { margin-bottom: 0.25rem; }
@@ -73,7 +78,7 @@ h1 { font-size: clamp(2.25rem, 4.5vw, 3rem) !important; letter-spacing: -0.035em
 .st-key-nav [data-testid="stRadioOption"] { min-height: var(--row); width: 100%; padding: 0 0.5rem; display: flex; align-items: center; justify-content: center; border-radius: 999px; cursor: pointer; }
 .st-key-nav [data-testid="stRadioOption"] > div > div:not([data-testid="stMarkdownContainer"]) { display: none; }
 .st-key-nav [data-testid="stRadioOption"] p { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 200ms var(--ease-out); }
-.st-key-nav [role="radiogroup"] > div[data-selected="true"] p { color: #FFFFFF !important; }
+.st-key-nav [role="radiogroup"] > div[data-selected="true"] p { color: var(--on-accent) !important; }
 .st-key-nav [role="radiogroup"]::before {
   content: ""; position: absolute; z-index: 0; top: 0.25rem; bottom: 0.25rem; left: 0.25rem;
   width: calc((100% - 0.5rem) / var(--n)); border-radius: 999px; background: var(--accent);
@@ -101,7 +106,7 @@ h1 { font-size: clamp(2.25rem, 4.5vw, 3rem) !important; letter-spacing: -0.035em
 [data-testid="stTab"][aria-selected="true"] p { color: var(--accent-ink) !important; }
 [data-testid="stTab"] .react-aria-SelectionIndicator {
   position: absolute; inset: 0; z-index: 0; height: auto !important; border-radius: 999px;
-  background: var(--accent-soft) !important; border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
+  background: var(--accent-soft) !important; border: 1px solid color-mix(in oklab, var(--accent) 60%, transparent);
   transition: translate 320ms var(--ease-out), width 320ms var(--ease-out);
 }
 
@@ -112,7 +117,7 @@ h1 { font-size: clamp(2.25rem, 4.5vw, 3rem) !important; letter-spacing: -0.035em
 [data-testid="stExpander"] details { border-radius: 20px !important; border: 1px solid var(--hair) !important; background: transparent; }
 [data-testid="stExpander"] summary:hover { color: var(--accent-ink); }
 [data-testid="stForm"], .st-key-uploadbox { border-radius: 20px !important; border: 1px solid var(--hair) !important; padding: 1.25rem; }
-.st-key-fresh { border-radius: 20px !important; border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent) !important; background: var(--accent-soft); }
+.st-key-fresh { border-radius: 20px !important; border: 1px solid color-mix(in oklab, var(--accent) 70%, transparent) !important; background: var(--accent-soft); }
 [data-testid="stProgressBarTrack"], [data-testid="stProgressBarTrack"] > div { border-radius: 999px !important; }
 
 /* Login masthead and figures */
@@ -138,7 +143,7 @@ h1 { font-size: clamp(2.25rem, 4.5vw, 3rem) !important; letter-spacing: -0.035em
 .jom-card-meta { margin: 0.125rem 0 0.375rem !important; font-size: 0.875rem; color: var(--muted); }
 .jom-tag { display: inline-block; margin: 0 0.375rem 0 0; padding: 0.0625rem 0.625rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
 .jom-tag--blue { background: var(--accent-soft); color: var(--accent-ink); }
-.jom-tag--green { background: color-mix(in oklab, var(--c-offer) 14%, transparent); color: color-mix(in oklab, var(--c-offer) 72%, var(--ink)); }
+.jom-tag--green { background: color-mix(in oklab, #FFD11A 35%, transparent); color: color-mix(in oklab, #8A6D00 70%, var(--ink)); }  /* "new": warm yellow, so it doesn't blur into the lime MNC tag */
 .jom-tag--grey { background: var(--soft); color: var(--muted); }
 
 /* Empty pages: an invitation with one next step */
@@ -169,10 +174,10 @@ h1 { font-size: clamp(2.25rem, 4.5vw, 3rem) !important; letter-spacing: -0.035em
 .jom-meta { color: var(--muted); font-size: 0.9375rem; margin-left: 0.5rem; }
 
 /* Focus appears instantly */
-a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, [role="tab"]:focus-visible, [data-testid="stRadioOption"]:has(input:focus-visible), summary:focus-visible { outline: 3px solid var(--accent) !important; outline-offset: 2px; transition: none !important; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, [role="tab"]:focus-visible, [data-testid="stRadioOption"]:has(input:focus-visible), summary:focus-visible { outline: 3px solid var(--accent-ink) !important; outline-offset: 2px; transition: none !important; }
 
 /* Pack preview: paper in both modes, like a document viewer */
-.jom-sheet { background: #FFFFFF; color: #292A2E; border: 1px solid var(--hair); border-radius: 8px; padding: 1.25rem 1.375rem; font-size: 0.75rem; line-height: 1.45; }
+.jom-sheet { background: #FFFFFF; color: #0E0F0C; border: 1px solid var(--hair); border-radius: 8px; padding: 1.25rem 1.375rem; font-size: 0.75rem; line-height: 1.45; }
 .jom-sheet h4 { margin: 0 0 0.125rem; padding: 0; text-align: center; font-size: 1rem; letter-spacing: 0; color: inherit; }
 .jom-sheet h5 { margin: 0.75rem 0 0.25rem; padding: 0 0 0.125rem; font-size: 0.75rem; letter-spacing: 0.02em; border-bottom: 1px solid #292A2E; color: inherit; }
 .jom-sheet p { margin: 0 0 0.25rem; }
