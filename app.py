@@ -12,7 +12,7 @@ import streamlit as st
 
 from core import db, remember
 from core.answers import answer_problems, draft_answers
-from core.checker import check_pack, lines_to_check
+from core.checker import LETTER_MAX_WORDS, check_pack, lines_to_check
 from core.fit import check_fit, fit_summary
 from core.jobs import MAX_AGE_DAYS, load_jobs, recommend
 from core.llm import LLMError
@@ -584,13 +584,24 @@ def pack_view(row, profile):
         state[key] = {"pack": saved["pack"], "job": saved["job"], "v": 0,
                       "items": {s: copy.deepcopy(saved["pack"]["resume"].get(s) or []) for s in ("experience", "projects", "leadership")}}
     data = state[key]
-    preview, edit, answers = st.tabs(["Preview", "Edit", "Answers"], key=f"tabs{row['id']}")
+    preview, real, edit, answers = st.tabs(["Preview", "Real PDF", "Edit", "Answers"], key=f"tabs{row['id']}")
     with edit:  # drawn first so the preview shows this run's edits
         edit_pack(row, profile, data)
     with answers:
         answers_tab(row, profile, data)
+    pack, job = data["pack"], data["job"]
+    trimmed = []  # what the downloaded resume will leave out to fit one page, exactly as Save edits does it
+    fitted = trim_to_one_page(copy.deepcopy(pack), lambda p: resume_pdf(profile, p)[1], trimmed)
+    with real:
+        st.caption("The files exactly as they'll download, built from your current edits. On a phone, scroll sideways or download the file.")
+        which = st.segmented_control("Show", ["Resume", "Cover letter"], default="Resume", key=f"pdfw{row['id']}", label_visibility="collapsed")
+        # one at a time, full width: side by side, each page was cropped
+        st.pdf(letter_pdf(profile, job, fitted) if which == "Cover letter" else resume_pdf(profile, fitted)[0], height=820, key=f"pdf{row['id']}")
     with preview:
-        pack, job = data["pack"], data["job"]
+        words = len(" ".join(pack["letter"]).split())
+        fit_note = ("Your resume fits on one page." if not trimmed else
+                    "To fit your resume on one page, these will be left out of the download:\n" + bullet_list(trimmed))
+        (st.success if not trimmed else st.info)(fit_note + f"\n\nCover letter: {words} of {LETTER_MAX_WORDS} words.")
         marked = lines_to_check(pack, profile)
         st.caption("Highlighted lines were reworded by the AI or state a fact. Read each one against your profile before you send anything.")
         left, right = st.columns(2)

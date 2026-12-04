@@ -111,6 +111,7 @@ def test_making_a_pack_shows_progress_then_preview_and_rewrite(monkeypatch):
     app.toggle(key="openp0").set_value(True).run(timeout=30)
     assert not app.exception
     assert html_of(app).count("jom-sheet") >= 2
+    assert "Your resume fits on one page." in app.success[0].value and "of 450 words" in app.success[0].value
     app.button(key="rw0p00").click().run(timeout=30)
     assert not app.exception
     assert app.text_area(key="lp0p01").value.startswith("I built a sales report in Power BI")
