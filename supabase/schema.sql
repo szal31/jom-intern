@@ -14,6 +14,8 @@ create table public.packs (
   notes text default '',
   files jsonb default '{}',
   problems jsonb default '[]',
+  applied_on date,
+  deadline date,
   created_at timestamptz not null default now()
 );
 

@@ -19,7 +19,7 @@ from core.pack import build_pack, rewrite_paragraph, trim_to_one_page
 from core.profile import empty_profile, extract_profile, merge_profile
 from core.render import letter_docx, letter_html, letter_pdf, resume_docx, resume_html, resume_pdf
 from core.resume_text import read_resume
-from core.tracker import tracker_xlsx
+from core.tracker import FOLLOW_UP_DAYS, tracker_changes, tracker_rows, tracker_xlsx
 
 SECRETS = ["GEMINI_API_KEY", "SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_KEY", "ADMIN_EMAIL"]
 STATUSES = ["Ready", "Applied", "Interview", "Rejected", "Offer"]
@@ -568,7 +568,9 @@ def pack_row(row, profile):
     status = left.selectbox("Status", STATUSES, STATUSES.index(row["status"]) if row["status"] in STATUSES else 0, key=f"s{row['id']}")
     notes = right.text_input("Notes", row.get("notes") or "", key=f"n{row['id']}")
     if button.button("Save status", key=f"save{row['id']}"):
-        db.update_pack(state.db, row["id"], status=status, notes=notes)
+        changes = tracker_changes([row], [tracker_rows([row], date.today())[0] | {"status": status, "notes": notes}], date.today())
+        if changes:  # same rule as the Tracker: marking it Applied fills in the date
+            db.update_pack(state.db, row["id"], **changes[row["id"]])
         state.pop("packs", None)
         st.rerun()
 
@@ -662,7 +664,32 @@ def tracker_page():
         st.write("Every pack you make is listed here with its status, ready to download as a spreadsheet.")
         st.button("Find an internship", on_click=go_to, args=("Internships",), type="primary", key="tracker_empty")
         return
-    st.dataframe([{k: p.get(k) for k in ("company", "role", "status", "notes", "link")} | {"made": p["created_at"][:10]} for p in packs], width="stretch")
+    today = date.today()
+    rows = tracker_rows(packs, today)
+    counts = {s: sum(r["status"] == s for r in rows) for s in STATUSES}
+    to_do = sum(bool(r["next"]) for r in rows)
+    st.caption(" · ".join([f"{n} {s.lower()}" for s, n in counts.items() if n] + ([f"{to_do} need you"] if to_do else [])))
+    edited = st.data_editor(
+        rows, key=f"tracker{state.get('tracker_v', 0)}", hide_index=True, width="stretch", disabled=["company", "role", "next", "link", "made"],
+        column_config={
+            "company": "Company", "role": "Role",
+            "status": st.column_config.SelectboxColumn("Status", options=STATUSES, required=True),
+            "applied": st.column_config.DateColumn("Date applied", format="D MMM YYYY", help="Filled in when you mark a pack Applied."),
+            "deadline": st.column_config.DateColumn("Deadline", format="D MMM YYYY"),
+            "next": st.column_config.TextColumn("Next", help=f"Follow up {FOLLOW_UP_DAYS} days after applying with no reply; deadlines within a week."),
+            "notes": st.column_config.TextColumn("Notes"),
+            "link": st.column_config.LinkColumn("Posting", display_text="Open"),
+            "made": st.column_config.DateColumn("Made", format="D MMM YYYY"),
+        })
+    changes = tracker_changes(packs, edited, today)
+    if changes:
+        st.caption(f"{len(changes)} row{'s' if len(changes) > 1 else ''} changed.")
+        if st.button("Save changes", type="primary"):
+            for pack_id, fields in changes.items():
+                db.update_pack(state.db, pack_id, **fields)
+            state.pop("packs", None)
+            state.tracker_v = state.get("tracker_v", 0) + 1  # a fresh editor shows the saved rows
+            st.rerun()
     st.download_button("Download as Excel", tracker_xlsx(packs), file_name="jom_intern_tracker.xlsx", on_click="ignore")
 
 

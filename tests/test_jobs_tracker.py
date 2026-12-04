@@ -39,8 +39,8 @@ def test_no_location_preference_keeps_everything_recent():
 def test_tracker_has_header_and_rows():
     data = tracker_xlsx([{"company": "Acme", "role": "Intern", "link": "https://a", "created_at": "2026-11-12", "status": "Ready", "notes": ""}])
     sheet = openpyxl.load_workbook(io.BytesIO(data)).active
-    assert [c.value for c in sheet[1]] == ["Company", "Role", "Link", "Date made", "Status", "Notes"]
-    assert sheet["A2"].value == "Acme"
+    assert [c.value for c in sheet[1]] == ["Company", "Role", "Status", "Date applied", "Deadline", "Next", "Notes", "Link", "Date made"]
+    assert sheet["A2"].value == "Acme" and sheet["I2"].value.date().isoformat() == "2026-11-12"
 
 
 def test_friendly_errors():
